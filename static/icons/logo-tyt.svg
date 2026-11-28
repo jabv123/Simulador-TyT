@@ -1,0 +1,53 @@
+<svg width="340" height="360" viewBox="82 76 340 360" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="tyt/Logo">
+<g id="Variant=Isotipo">
+<g id="TyT Mark">
+<path id="Vector" d="M256 82L105.3 169V230H120V177.5L256 99V82Z" fill="url(#paint0_linear_521_3098)"/>
+<path id="Vector_2" d="M105.3 266V343L256 430V413L120 334.5V266H105.3Z" fill="url(#paint1_linear_521_3098)"/>
+<path id="Vector_3" d="M256 82L322 120.1L314.6 134.8L256 99V82Z" fill="url(#paint2_linear_521_3098)"/>
+<path id="Vector_4" d="M366 145.5L406.7 169V343L256 430V413L392 334.5V177.5L358.5 158.2L366 145.5Z" fill="url(#paint3_linear_521_3098)"/>
+<path id="Vector_5" d="M256 108L128 182V230" stroke-width="6" stroke="#008CA3"/>
+<path id="Vector_6" d="M128 274V330L256 404" stroke-width="6" stroke="#0E2A4A"/>
+<path id="Vector_7" d="M256 108L311 139.8" stroke-width="6" stroke="#00A3A6"/>
+<path id="Vector_8" d="M356 165.7L384 182V330L256 404" stroke-width="6" stroke="#00A3A6"/>
+<path id="Vector_9" d="M150 194H240V220H210V284L182 262V220H150V194Z" fill="#0E2A4A"/>
+<path id="Vector_10" d="M272 194H240V400H272V194Z" fill="url(#paint4_linear_521_3098)"/>
+<path id="Vector_11" d="M272 194H362V220H332V320H302V220H272V194Z" fill="#0B1528"/>
+<g id="Vector_12">
+<path d="M98 244H144L192 299L358 118L398 102L366 154L190 350L98 244Z" fill="#00A3A6"/>
+<mask id="stroke0_521_3098" maskUnits="userSpaceOnUse" x="87" y="91" width="324" height="267" fill="black">
+<rect fill="white" x="87" y="91" width="324" height="267"/>
+<path d="M98 244H144L192 299L358 118L398 102L366 154L190 350L98 244Z"/>
+</mask>
+<path d="M98 244H144L192 299L358 118L398 102L366 154L190 350L98 244Z" stroke-width="10" stroke="white" mask="url(#stroke0_521_3098)"/>
+</g>
+</g>
+</g>
+</g>
+<defs>
+<linearGradient id="paint0_linear_521_3098" x1="105" y1="82" x2="256" y2="430" gradientUnits="userSpaceOnUse">
+<stop stop-color="#008CA3"/>
+<stop offset="0.55" stop-color="#0E2A4A"/>
+<stop offset="1" stop-color="#0E2A4A"/>
+</linearGradient>
+<linearGradient id="paint1_linear_521_3098" x1="105" y1="82" x2="256" y2="430" gradientUnits="userSpaceOnUse">
+<stop stop-color="#008CA3"/>
+<stop offset="0.55" stop-color="#0E2A4A"/>
+<stop offset="1" stop-color="#0E2A4A"/>
+</linearGradient>
+<linearGradient id="paint2_linear_521_3098" x1="256" y1="82" x2="407" y2="430" gradientUnits="userSpaceOnUse">
+<stop stop-color="#00A3A6"/>
+<stop offset="0.65" stop-color="#00A3A6"/>
+<stop offset="1" stop-color="#008CA3"/>
+</linearGradient>
+<linearGradient id="paint3_linear_521_3098" x1="256" y1="82" x2="407" y2="430" gradientUnits="userSpaceOnUse">
+<stop stop-color="#00A3A6"/>
+<stop offset="0.65" stop-color="#00A3A6"/>
+<stop offset="1" stop-color="#008CA3"/>
+</linearGradient>
+<linearGradient id="paint4_linear_521_3098" x1="256" y1="194" x2="256" y2="406" gradientUnits="userSpaceOnUse">
+<stop stop-color="#00A3A6"/>
+<stop offset="1" stop-color="#008CA3"/>
+</linearGradient>
+</defs>
+</svg>

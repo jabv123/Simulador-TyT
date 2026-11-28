@@ -1,480 +1,432 @@
 {% extends "base.html" %}
 {% load static %}
 
+{% block title %}Consultas y reportes · Simulador Saber TyT{% endblock %}
+
 {% block scripts %}
   <script type="module" src="{% static 'js/reportes.js' %}"></script>
 {% endblock %}
 
 {% block content %}
-  <main class="layout reports-layout">
-    <section class="panel report-hero">
-      <div class="report-header-row">
-        <div>
-          <h1>Consultas y reportes</h1>
-          <p class="muted">Aprobación: nota ≥ calificación de aprobación del cuestionario.</p>
-        </div>
-        <div class="report-actions">
-          <a class="button button-quiet" data-report-export="all" href="{% url 'reports:exportar' %}?{{ request.GET.urlencode }}">Libro Excel completo</a>
-          <a class="button button-primary" data-report-export="A" href="{% url 'reports:exportar' %}?{% if request.GET %}{{ request.GET.urlencode }}&amp;{% endif %}reporte=A">Descargar Reporte A</a>
-          <a class="button button-primary" data-report-export="B" href="{% url 'reports:exportar' %}?{% if request.GET %}{{ request.GET.urlencode }}&amp;{% endif %}reporte=B">Descargar Reporte B</a>
-          <a class="button button-primary" data-report-export="C" href="{% url 'reports:exportar' %}?{% if request.GET %}{{ request.GET.urlencode }}&amp;{% endif %}reporte=C">Descargar Reporte C</a>
-        </div>
-      </div>
-      <form method="get" class="form-grid" id="report-filter-form">
-        <div>
-          <label for="anio">Año</label>
-          <select id="anio" name="anio">
-            <option value="">Todos</option>
-            {% for anio in anios %}
-              <option value="{{ anio }}" {% if request.GET.anio == anio|stringformat:'s' %}selected{% endif %}>{{ anio }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div>
-          <label for="periodo">Período</label>
-          <select id="periodo" name="periodo">
-            <option value="">Todos</option>
-            {% for periodo in periodos %}
-              <option value="{{ periodo.value }}" {% if request.GET.periodo == periodo.value|stringformat:'s' %}selected{% endif %}>{{ periodo.label }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div>
-          <label for="curso_academico">Curso académico</label>
-          <select id="curso_academico" name="curso_academico">
-            <option value="">Todos</option>
-            {% for curso in cursos_academicos %}
-              <option value="{{ curso.id }}" {% if request.GET.curso_academico == curso.id|stringformat:'s' %}selected{% endif %}>{{ curso.nombre }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div>
-          <label for="grupo">Grupo</label>
-          <select id="grupo" name="grupo">
-            <option value="">Todos</option>
-            {% for grupo in grupos_academicos %}
-              <option value="{{ grupo.id }}" {% if request.GET.grupo == grupo.id|stringformat:'s' %}selected{% endif %}>{{ grupo.curso_nombre }} · {{ grupo.nombre }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div>
-          <label for="curso">Simulacro / cuestionario</label>
-          <select id="curso" name="curso">
-            <option value="">Todos</option>
-            {% for curso in cursos %}
-              <option value="{{ curso.id }}" {% if request.GET.curso == curso.id|stringformat:'s' %}selected{% endif %}>{{ curso.nombre }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div>
-          <label for="eje">Eje temático</label>
-          <select id="eje" name="eje">
-            <option value="">Todos</option>
-            {% for eje in ejes %}
-              <option value="{{ eje.id }}" {% if request.GET.eje == eje.id|stringformat:'s' %}selected{% endif %}>{{ eje.nombre }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div>
-          <label for="estudiante">Estudiante</label>
-          <select id="estudiante" name="estudiante">
-            <option value="">Todos</option>
-            {% for estudiante in estudiantes %}
-              <option value="{{ estudiante.id }}" {% if request.GET.estudiante == estudiante.id|stringformat:'s' %}selected{% endif %}>{{ estudiante.nombre }}{% if puede_ver_identificacion %} ({{ estudiante.codigo }}){% endif %}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div>
-          <label for="tipo">Vista de resumen</label>
-          <select id="tipo" name="tipo">
-            <option value="general" {% if tipo == 'general' %}selected{% endif %}>General</option>
-            <option value="curso" {% if tipo == 'curso' %}selected{% endif %}>Por simulacro</option>
-            <option value="curso_grupo" {% if tipo == 'curso_grupo' %}selected{% endif %}>Por curso / grupo</option>
-            <option value="estudiante" {% if tipo == 'estudiante' %}selected{% endif %}>Por estudiante</option>
-            <option value="eje" {% if tipo == 'eje' %}selected{% endif %}>Por eje</option>
-            <option value="periodo" {% if tipo == 'periodo' %}selected{% endif %}>Por año y período</option>
-            <option value="dificultad" {% if tipo == 'dificultad' %}selected{% endif %}>Preguntas de mayor dificultad</option>
-          </select>
-        </div>
-        <div>
-          <label for="query">Buscar</label>
-          <input id="query" name="query" type="text" value="{{ request.GET.query }}" placeholder="Buscar resultados">
-        </div>
-        <div>
-          <label for="orden">Ordenar por</label>
-          <select id="orden" name="orden">
-            <option value="fecha" {% if orden == 'fecha' %}selected{% endif %}>Fecha</option>
-            <option value="usuario" {% if orden == 'usuario' %}selected{% endif %}>Estudiante</option>
-            <option value="curso" {% if orden == 'curso' %}selected{% endif %}>Curso</option>
-            <option value="grupo" {% if orden == 'grupo' %}selected{% endif %}>Grupo</option>
-            <option value="simulacro" {% if orden == 'simulacro' %}selected{% endif %}>Simulacro</option>
-            <option value="nota" {% if orden == 'nota' %}selected{% endif %}>Nota</option>
-            <option value="estado" {% if orden == 'estado' %}selected{% endif %}>Estado</option>
-          </select>
-        </div>
-        <div>
-          <label for="direccion">Dirección</label>
-          <select id="direccion" name="direccion">
-            <option value="desc" {% if direccion == 'desc' %}selected{% endif %}>Descendente</option>
-            <option value="asc" {% if direccion == 'asc' %}selected{% endif %}>Ascendente</option>
-          </select>
-        </div>
-        <div class="button-row">
-          <button type="submit" class="button button-primary">Consultar</button>
-          <button type="button" class="button button-quiet" id="clear-filters">Limpiar filtros</button>
-        </div>
-      </form>
-      <div class="filter-summary" id="active-filters" aria-live="polite"></div>
-    </section>
+  <main class="reports-shell dashboard">
+    <aside class="sidebar">
+      <a class="nav-link" href="/">
+        <img class="nav-icon" src="{% static 'icons/house.svg' %}" width="18" height="18" alt="" aria-hidden="true">
+        <span>Volver al panel</span>
+      </a>
+      <p class="sidebar-title sidebar-section-title">Exportar Excel</p>
+      <nav class="export-nav" aria-label="Exportar reportes a Excel">
+        <a class="nav-link" data-report-export="all" href="{% url 'reports:exportar' %}?{{ request.GET.urlencode }}">
+          <img class="nav-icon" src="{% static 'icons/download.svg' %}" width="18" height="18" alt="" aria-hidden="true">
+          <span>Libro completo</span>
+        </a>
+        <a class="nav-link" data-report-export="A" href="{% url 'reports:exportar' %}?{% if request.GET %}{{ request.GET.urlencode }}&amp;{% endif %}reporte=A">
+          <img class="nav-icon" src="{% static 'icons/download.svg' %}" width="18" height="18" alt="" aria-hidden="true">
+          <span>Reporte A</span>
+        </a>
+        <a class="nav-link" data-report-export="B" href="{% url 'reports:exportar' %}?{% if request.GET %}{{ request.GET.urlencode }}&amp;{% endif %}reporte=B">
+          <img class="nav-icon" src="{% static 'icons/download.svg' %}" width="18" height="18" alt="" aria-hidden="true">
+          <span>Reporte B</span>
+        </a>
+        <a class="nav-link" data-report-export="C" href="{% url 'reports:exportar' %}?{% if request.GET %}{{ request.GET.urlencode }}&amp;{% endif %}reporte=C">
+          <img class="nav-icon" src="{% static 'icons/download.svg' %}" width="18" height="18" alt="" aria-hidden="true">
+          <span>Reporte C</span>
+        </a>
+      </nav>
+    </aside>
 
-    <section class="stats-grid">
-      <article class="stat-card">
-        <h3>Estudiantes distintos</h3>
-        <strong>{{ indicadores.estudiantes_distintos }}</strong>
-      </article>
-      <article class="stat-card">
-        <h3>Intentos finalizados</h3>
-        <strong>{{ indicadores.intentos_finalizados }}</strong>
-      </article>
-      <article class="stat-card">
-        <h3>Promedio / 5,0</h3>
-        <strong>{{ indicadores.promedio|floatformat:2 }}</strong>
-      </article>
-      <article class="stat-card">
-        <h3>Nota mínima / 5,0</h3>
-        <strong>{{ indicadores.nota_minima|floatformat:"-2"|default:'N/A' }}</strong>
-      </article>
-      <article class="stat-card">
-        <h3>Nota máxima / 5,0</h3>
-        <strong>{{ indicadores.nota_maxima|floatformat:"-2"|default:'N/A' }}</strong>
-      </article>
-      <article class="stat-card">
-        <h3>% aprobación</h3>
-        <strong>{{ indicadores.porcentaje_aprobacion|floatformat:0 }}%</strong>
-      </article>
-    </section>
+    <section class="workspace reports-workspace">
+      <div class="reports-container">
+        <section class="panel">
+          <form method="get" class="reports-filter-grid" id="report-filter-form">
+            <div>
+              <label for="anio">Año</label>
+              <select id="anio" name="anio">
+                <option value="">Todos</option>
+                {% for anio in anios %}
+                  <option value="{{ anio }}" {% if request.GET.anio == anio|stringformat:'s' %}selected{% endif %}>{{ anio }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label for="periodo">Período</label>
+              <select id="periodo" name="periodo">
+                <option value="">Todos</option>
+                {% for periodo in periodos %}
+                  <option value="{{ periodo.value }}" {% if request.GET.periodo == periodo.value|stringformat:'s' %}selected{% endif %}>{{ periodo.label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label for="curso_academico">Curso académico</label>
+              <select id="curso_academico" name="curso_academico">
+                <option value="">Todos</option>
+                {% for curso in cursos_academicos %}
+                  <option value="{{ curso.id }}" {% if request.GET.curso_academico == curso.id|stringformat:'s' %}selected{% endif %}>{{ curso.nombre }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label for="grupo">Grupo</label>
+              <select id="grupo" name="grupo">
+                <option value="">Todos</option>
+                {% for grupo in grupos_academicos %}
+                  <option value="{{ grupo.id }}" {% if request.GET.grupo == grupo.id|stringformat:'s' %}selected{% endif %}>{{ grupo.curso_nombre }} · {{ grupo.nombre }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label for="curso">Simulacro</label>
+              <select id="curso" name="curso">
+                <option value="">Todos</option>
+                {% for curso in cursos %}
+                  <option value="{{ curso.id }}" {% if request.GET.curso == curso.id|stringformat:'s' %}selected{% endif %}>{{ curso.nombre }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label for="eje">Eje temático</label>
+              <select id="eje" name="eje">
+                <option value="">Todos</option>
+                {% for eje in ejes %}
+                  <option value="{{ eje.id }}" {% if request.GET.eje == eje.id|stringformat:'s' %}selected{% endif %}>{{ eje.nombre }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label for="estudiante">Estudiante</label>
+              <select id="estudiante" name="estudiante">
+                <option value="">Todos</option>
+                {% for estudiante in estudiantes %}
+                  <option value="{{ estudiante.id }}" {% if request.GET.estudiante == estudiante.id|stringformat:'s' %}selected{% endif %}>{{ estudiante.nombre }}{% if puede_ver_identificacion %} ({{ estudiante.codigo }}){% endif %}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label for="tipo">Vista</label>
+              <select id="tipo" name="tipo">
+                <option value="general" {% if tipo == 'general' %}selected{% endif %}>General</option>
+                <option value="curso" {% if tipo == 'curso' %}selected{% endif %}>Por simulacro</option>
+                <option value="curso_grupo" {% if tipo == 'curso_grupo' %}selected{% endif %}>Por curso / grupo</option>
+                <option value="estudiante" {% if tipo == 'estudiante' %}selected{% endif %}>Por estudiante</option>
+                <option value="eje" {% if tipo == 'eje' %}selected{% endif %}>Por eje</option>
+                <option value="periodo" {% if tipo == 'periodo' %}selected{% endif %}>Por año y período</option>
+                <option value="dificultad" {% if tipo == 'dificultad' %}selected{% endif %}>Preguntas de mayor dificultad</option>
+              </select>
+            </div>
+            <div>
+              <label for="query">Buscar</label>
+              <input id="query" name="query" type="text" value="{{ request.GET.query }}" placeholder="Buscar">
+            </div>
+            <div>
+              <label for="orden">Ordenar por</label>
+              <select id="orden" name="orden">
+                <option value="fecha" {% if orden == 'fecha' %}selected{% endif %}>Fecha</option>
+                <option value="usuario" {% if orden == 'usuario' %}selected{% endif %}>Estudiante</option>
+                <option value="curso" {% if orden == 'curso' %}selected{% endif %}>Curso</option>
+                <option value="grupo" {% if orden == 'grupo' %}selected{% endif %}>Grupo</option>
+                <option value="simulacro" {% if orden == 'simulacro' %}selected{% endif %}>Simulacro</option>
+                <option value="nota" {% if orden == 'nota' %}selected{% endif %}>Nota</option>
+                <option value="estado" {% if orden == 'estado' %}selected{% endif %}>Estado</option>
+              </select>
+            </div>
+            <div>
+              <label for="direccion">Dirección</label>
+              <select id="direccion" name="direccion">
+                <option value="desc" {% if direccion == 'desc' %}selected{% endif %}>Descendente</option>
+                <option value="asc" {% if direccion == 'asc' %}selected{% endif %}>Ascendente</option>
+              </select>
+            </div>
+            <div class="button-row filter-submit-cell">
+              <button type="submit" class="action-icon-btn is-primary">
+                <svg class="action-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                <span>Consultar</span>
+              </button>
+              <button type="button" class="action-icon-btn" id="clear-filters">
+                <svg class="action-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                <span>Limpiar</span>
+              </button>
+            </div>
+          </form>
+          <div class="filter-summary" id="active-filters" aria-live="polite"></div>
+        </section>
 
-    {% if tipo %}
-      <section class="panel summary-panel">
-        <div class="section-header-row">
-          <div>
-            <h2>Resumen ejecutivo · {{ tipo }}</h2>
-            {% if tipo == 'curso' %}
-              <p class="muted">Indicadores por simulacro o cuestionario.</p>
-            {% elif tipo == 'curso_grupo' %}
-              <p class="muted">Estudiantes evaluados, promedio y rango de notas por curso y grupo.</p>
-            {% elif tipo == 'estudiante' %}
-              <p class="muted">Desempeño académico consolidado por estudiante.</p>
-            {% elif tipo == 'eje' %}
-              <p class="muted">Respuestas y calificación ponderada por eje temático.</p>
+        <section class="stats-grid">
+          <article class="stat-card">
+            <h3>Estudiantes</h3>
+            <strong>{{ indicadores.estudiantes_distintos }}</strong>
+          </article>
+          <article class="stat-card">
+            <h3>Intentos</h3>
+            <strong>{{ indicadores.intentos_finalizados }}</strong>
+          </article>
+          <article class="stat-card">
+            <h3>Promedio / 5,0</h3>
+            <strong>{{ indicadores.promedio|floatformat:2 }}</strong>
+          </article>
+          <article class="stat-card">
+            <h3>Mínima</h3>
+            <strong>{{ indicadores.nota_minima|floatformat:"-2"|default:'N/A' }}</strong>
+          </article>
+          <article class="stat-card">
+            <h3>Máxima</h3>
+            <strong>{{ indicadores.nota_maxima|floatformat:"-2"|default:'N/A' }}</strong>
+          </article>
+          <article class="stat-card">
+            <h3>Aprobación</h3>
+            <strong>{{ indicadores.porcentaje_aprobacion|floatformat:0 }}%</strong>
+          </article>
+        </section>
+
+        {% if tipo == 'curso_grupo' or tipo == 'periodo' or tipo == 'dificultad' or tipo == 'curso' or tipo == 'estudiante' or tipo == 'eje' or resumen and resumen.top_cursos %}
+          <section class="panel summary-panel">
+            <h2>Resumen · {{ tipo }}</h2>
+            {% if tipo == 'curso_grupo' %}
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Curso</th><th>Grupo</th><th>Estudiantes</th><th>Intentos</th><th>Promedio</th><th>Mínima</th><th>Máxima</th><th>Aprobados</th><th>No aprobados</th></tr></thead>
+                  <tbody>
+                    {% for item in resumen %}
+                      <tr>
+                        <td>{{ item.curso }}</td>
+                        <td>{{ item.grupo }}</td>
+                        <td>{{ item.estudiantes }}</td>
+                        <td>{{ item.intentos }}</td>
+                        <td>{{ item.promedio|floatformat:2 }}</td>
+                        <td>{{ item.nota_minima|floatformat:"-2"|default:'N/A' }}</td>
+                        <td>{{ item.nota_maxima|floatformat:"-2"|default:'N/A' }}</td>
+                        <td>{{ item.aprobados }}</td>
+                        <td>{{ item.no_aprobados }}</td>
+                      </tr>
+                    {% empty %}
+                      <tr><td colspan="9">Sin datos</td></tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
             {% elif tipo == 'periodo' %}
-              <p class="muted">Comparación de evaluaciones y promedio por semestre calendario.</p>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Año</th><th>Período</th><th>Evaluaciones</th><th>Intentos</th><th>Estudiantes</th><th>Promedio</th></tr></thead>
+                  <tbody>
+                    {% for item in resumen %}
+                      <tr>
+                        <td>{{ item.anio }}</td>
+                        <td>{{ item.periodo_nombre }}</td>
+                        <td>{{ item.evaluaciones }}</td>
+                        <td>{{ item.intentos }}</td>
+                        <td>{{ item.estudiantes }}</td>
+                        <td>{{ item.promedio|floatformat:2 }}</td>
+                      </tr>
+                    {% empty %}
+                      <tr><td colspan="6">Sin datos</td></tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
             {% elif tipo == 'dificultad' %}
-              <p class="muted">Preguntas ordenadas por porcentaje de aciertos ascendente.</p>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>ID</th><th>Pregunta</th><th>Eje</th><th>Respuestas</th><th>Errores</th><th>% aciertos</th></tr></thead>
+                  <tbody>
+                    {% for item in resumen %}
+                      <tr>
+                        <td>{{ item.id }}</td>
+                        <td>{{ item.pregunta }}</td>
+                        <td>{{ item.eje|default:'Sin eje' }}</td>
+                        <td>{{ item.total_respuestas }}</td>
+                        <td>{{ item.errores }}</td>
+                        <td>{{ item.porcentaje_aciertos|floatformat:2 }}%</td>
+                      </tr>
+                    {% empty %}
+                      <tr><td colspan="6">Sin datos</td></tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% elif tipo == 'curso' %}
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Simulacro</th><th>Intentos</th><th>Estudiantes</th><th>Aprobados</th><th>Promedio</th></tr></thead>
+                  <tbody>
+                    {% for item in resumen %}
+                      <tr>
+                        <td>{{ item.nombre }}</td>
+                        <td>{{ item.intentos }}</td>
+                        <td>{{ item.estudiantes }}</td>
+                        <td>{{ item.aprobados }}</td>
+                        <td>{{ item.promedio|floatformat:2 }}</td>
+                      </tr>
+                    {% empty %}
+                      <tr><td colspan="5">Sin datos</td></tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% elif tipo == 'estudiante' %}
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Estudiante</th><th>Identificación</th><th>Intentos</th><th>Aprobados</th><th>Promedio</th></tr></thead>
+                  <tbody>
+                    {% for item in resumen %}
+                      <tr>
+                        <td>{{ item.nombre }}</td>
+                        <td>{{ item.identificacion }}</td>
+                        <td>{{ item.intentos }}</td>
+                        <td>{{ item.aprobados }}</td>
+                        <td>{{ item.promedio|floatformat:2 }}</td>
+                      </tr>
+                    {% empty %}
+                      <tr><td colspan="5">Sin datos</td></tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% elif tipo == 'eje' %}
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Eje</th><th>Preguntas</th><th>Respondidas</th><th>Correctas</th><th>% aciertos</th><th>Nota / 5</th></tr></thead>
+                  <tbody>
+                    {% for item in resumen %}
+                      <tr>
+                        <td>{{ item.nombre }}</td>
+                        <td>{{ item.preguntas }}</td>
+                        <td>{{ item.preguntas_respondidas }}</td>
+                        <td>{{ item.respuestas_correctas }}</td>
+                        <td>{{ item.porcentaje_aciertos|floatformat:2 }}%</td>
+                        <td>{{ item.nota|floatformat:2|default:'N/A' }}</td>
+                      </tr>
+                    {% empty %}
+                      <tr><td colspan="6">Sin datos</td></tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
             {% else %}
-              <p class="muted">Resumen administrativo del rendimiento general y principales tendencias.</p>
+              <div class="ranking-grid">
+                <div class="ranking-box">
+                  <h3>Top cursos</h3>
+                  <ol>
+                    {% for item in resumen.top_cursos %}
+                      <li><span>{{ item.nombre }}</span><strong>{{ item.promedio|floatformat:2 }}</strong></li>
+                    {% empty %}
+                      <li><span>Sin datos</span></li>
+                    {% endfor %}
+                  </ol>
+                </div>
+                <div class="ranking-box">
+                  <h3>Top estudiantes</h3>
+                  <ol>
+                    {% for item in resumen.top_estudiantes %}
+                      <li><span>{{ item.nombre }}</span><strong>{{ item.promedio|floatformat:2 }}</strong></li>
+                    {% empty %}
+                      <li><span>Sin datos</span></li>
+                    {% endfor %}
+                  </ol>
+                </div>
+                <div class="ranking-box">
+                  <h3>Ejes temáticos</h3>
+                  <ol>
+                    {% for item in resumen.top_ejes %}
+                      <li><span>{{ item.nombre }}</span><strong>{{ item.promedio|floatformat:2 }}</strong></li>
+                    {% empty %}
+                      <li><span>Sin datos</span></li>
+                    {% endfor %}
+                  </ol>
+                </div>
+              </div>
             {% endif %}
-          </div>
-        </div>
-
-        {% if resumen and resumen.kpis %}
-          <div class="executive-summary-strip">
-            <div class="executive-summary-item">
-              <span>Promedio general / 5,0</span>
-              <strong>{{ resumen.kpis.promedio|floatformat:2 }}</strong>
-            </div>
-            <div class="executive-summary-item success">
-              <span>Aprobados</span>
-              <strong>{{ resumen.kpis.aprobados }}</strong>
-            </div>
-            <div class="executive-summary-item warning">
-              <span>Requieren apoyo</span>
-              <strong>{{ resumen.kpis.no_aprobados }}</strong>
-            </div>
-            <div class="executive-summary-item info">
-              <span>% aprobación</span>
-              <strong>{{ resumen.kpis.porcentaje_aprobacion|floatformat:0 }}%</strong>
-            </div>
-          </div>
+          </section>
         {% endif %}
 
-        {% if tipo == 'curso_grupo' %}
-          <div class="table-responsive">
-            <table>
-              <thead><tr><th>Curso</th><th>Grupo</th><th>Estudiantes evaluados</th><th>Intentos</th><th>Promedio</th><th>Mínima</th><th>Máxima</th><th>Aprobados</th><th>No aprobados</th></tr></thead>
-              <tbody>
-                {% for item in resumen %}
+        {% if request.GET.estudiante %}
+          <section class="panel">
+            <h2>Historial individual</h2>
+            {% if historial %}
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Fecha</th><th>Curso / grupo</th><th>Simulacro</th><th>Nota / 5,0</th><th>Variación</th><th>Estado</th><th>Evolución</th></tr></thead>
+                  <tbody>
+                    {% for item in historial %}
+                      <tr>
+                        <td>{{ item.fecha|date:'Y-m-d H:i' }}</td>
+                        <td>{{ item.curso }} · {{ item.grupo }}</td>
+                        <td>{{ item.simulacro }}</td>
+                        <td>{{ item.nota|floatformat:2 }}</td>
+                        <td>{% if item.cambio is not None %}{{ item.cambio|floatformat:2 }}{% else %}—{% endif %}</td>
+                        <td>{{ item.estado }}</td>
+                        <td>
+                          <div role="img" aria-label="Calificación {{ item.nota }} sobre 5" style="background:#e5e7eb;border-radius:4px;height:8px;width:90px">
+                            <div style="background:#00A3A6;border-radius:4px;height:8px;width:{% widthratio item.nota 5 90 %}px"></div>
+                          </div>
+                        </td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% else %}
+              <p class="muted">Sin intentos finalizados.</p>
+            {% endif %}
+          </section>
+        {% endif %}
+
+        <section class="panel">
+          <h2>Resultados</h2>
+          {% if tablas %}
+            <div class="table-wrap">
+              <table>
+                <thead>
                   <tr>
-                    <td>{{ item.curso }}</td>
-                    <td>{{ item.grupo }}</td>
-                    <td>{{ item.estudiantes }}</td>
-                    <td>{{ item.intentos }}</td>
-                    <td>{{ item.promedio|floatformat:2 }}</td>
-                    <td>{{ item.nota_minima|floatformat:"-2"|default:'N/A' }}</td>
-                    <td>{{ item.nota_maxima|floatformat:"-2"|default:'N/A' }}</td>
-                    <td>{{ item.aprobados }}</td>
-                    <td>{{ item.no_aprobados }}</td>
+                    <th>Estudiante</th>
+                    {% if puede_ver_identificacion %}<th>Identificación</th>{% endif %}
+                    <th>Curso</th>
+                    <th>Grupo</th>
+                    <th>Simulacro</th>
+                    <th>Fecha</th>
+                    <th>Nota / 5,0</th>
+                    <th>Estado</th>
                   </tr>
-                {% empty %}
-                  <tr><td colspan="9">Sin datos</td></tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        {% elif tipo == 'periodo' %}
-          <table>
-            <thead><tr><th>Año</th><th>Período</th><th>Evaluaciones</th><th>Intentos</th><th>Estudiantes</th><th>Promedio</th></tr></thead>
-            <tbody>
-              {% for item in resumen %}
-                <tr>
-                  <td>{{ item.anio }}</td>
-                  <td>{{ item.periodo_nombre }}</td>
-                  <td>{{ item.evaluaciones }}</td>
-                  <td>{{ item.intentos }}</td>
-                  <td>{{ item.estudiantes }}</td>
-                  <td>{{ item.promedio|floatformat:2 }}</td>
-                </tr>
-              {% empty %}
-                <tr><td colspan="6">Sin datos</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        {% elif tipo == 'dificultad' %}
-          <table>
-            <thead><tr><th>ID</th><th>Pregunta</th><th>Eje</th><th>Respuestas</th><th>Errores</th><th>% aciertos</th></tr></thead>
-            <tbody>
-              {% for item in resumen %}
-                <tr>
-                  <td>{{ item.id }}</td>
-                  <td>{{ item.pregunta }}</td>
-                  <td>{{ item.eje|default:'Sin eje' }}</td>
-                  <td>{{ item.total_respuestas }}</td>
-                  <td>{{ item.errores }}</td>
-                  <td>{{ item.porcentaje_aciertos|floatformat:2 }}%</td>
-                </tr>
-              {% empty %}
-                <tr><td colspan="6">Sin datos</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        {% elif tipo == 'curso' %}
-          {% if resumen %}
-            <table>
-              <thead><tr><th>Curso</th><th>Intentos</th><th>Estudiantes</th><th>Aprobados</th><th>Promedio</th></tr></thead>
-              <tbody>
-                {% for item in resumen %}
-                  <tr>
-                    <td>{{ item.nombre }}</td>
-                    <td>{{ item.intentos }}</td>
-                    <td>{{ item.estudiantes }}</td>
-                    <td>{{ item.aprobados }}</td>
-                    <td>{{ item.promedio|floatformat:2 }}</td>
-                  </tr>
-                {% empty %}
-                  <tr><td colspan="5">Sin datos</td></tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          {% endif %}
-        {% elif tipo == 'estudiante' %}
-          {% if resumen %}
-            <table>
-              <thead><tr><th>Estudiante</th><th>Identificación</th><th>Intentos</th><th>Aprobados</th><th>Promedio</th></tr></thead>
-              <tbody>
-                {% for item in resumen %}
-                  <tr>
-                    <td>{{ item.nombre }}</td>
-                    <td>{{ item.identificacion }}</td>
-                    <td>{{ item.intentos }}</td>
-                    <td>{{ item.aprobados }}</td>
-                    <td>{{ item.promedio|floatformat:2 }}</td>
-                  </tr>
-                {% empty %}
-                  <tr><td colspan="5">Sin datos</td></tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          {% endif %}
-        {% elif tipo == 'eje' %}
-          {% if resumen %}
-            <table>
-              <thead><tr><th>Eje</th><th>Preguntas</th><th>Preguntas respondidas</th><th>Correctas</th><th>% aciertos</th><th>Nota / 5</th></tr></thead>
-              <tbody>
-                {% for item in resumen %}
-                  <tr>
-                    <td>{{ item.nombre }}</td>
-                    <td>{{ item.preguntas }}</td>
-                    <td>{{ item.preguntas_respondidas }}</td>
-                    <td>{{ item.respuestas_correctas }}</td>
-                    <td>{{ item.porcentaje_aciertos|floatformat:2 }}%</td>
-                    <td>{{ item.nota|floatformat:2|default:'N/A' }}</td>
-                  </tr>
-                {% empty %}
-                  <tr><td colspan="6">Sin datos</td></tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          {% endif %}
-        {% else %}
-          {% if resumen and resumen.top_cursos %}
-            <div class="summary-grid">
-              <div class="mini-panel">
-                <span class="mini-label">Promedio general</span>
-                <strong>{{ resumen.kpis.promedio|floatformat:2 }}</strong>
-              </div>
-              <div class="mini-panel success">
-                <span class="mini-label">Aprobados</span>
-                <strong>{{ resumen.kpis.aprobados }}</strong>
-              </div>
-              <div class="mini-panel warning">
-                <span class="mini-label">No aprobados</span>
-                <strong>{{ resumen.kpis.no_aprobados }}</strong>
-              </div>
-              <div class="mini-panel info">
-                <span class="mini-label">% aprobación</span>
-                <strong>{{ resumen.kpis.porcentaje_aprobacion|floatformat:0 }}%</strong>
-              </div>
-              <div class="mini-panel">
-                <span class="mini-label">Mejor curso</span>
-                <strong>{% if resumen.mejor_curso %}{{ resumen.mejor_curso.nombre }}{% else %}N/A{% endif %}</strong>
-              </div>
-              <div class="mini-panel">
-                <span class="mini-label">Eje más fuerte</span>
-                <strong>{% if resumen.mejor_eje %}{{ resumen.mejor_eje.nombre }}{% else %}N/A{% endif %}</strong>
-              </div>
+                </thead>
+                <tbody>
+                  {% for fila in tablas %}
+                    <tr>
+                      <td>{{ fila.usuario }}</td>
+                      {% if puede_ver_identificacion %}<td>{{ fila.identificacion }}</td>{% endif %}
+                      <td>{{ fila.curso }}</td>
+                      <td>{{ fila.grupo }}</td>
+                      <td>{{ fila.simulacro }}</td>
+                      <td>{{ fila.fecha }}</td>
+                      <td>{{ fila.nota|floatformat:2 }}</td>
+                      <td>{{ fila.estado }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
             </div>
 
-            <div class="ranking-grid">
-              <div class="ranking-box">
-                <h3>Top cursos</h3>
-                <ol>
-                  {% for item in resumen.top_cursos %}
-                    <li>
-                      <span>{{ item.nombre }}</span>
-                      <strong>{{ item.promedio|floatformat:2 }}</strong>
-                    </li>
-                  {% empty %}
-                    <li><span>Sin datos</span></li>
-                  {% endfor %}
-                </ol>
+            {% if paginacion.total_paginas > 1 %}
+              <div class="pagination">
+                {% if paginacion.page > 1 %}
+                  <a class="action-icon-btn" href="?{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}&page={{ paginacion.page|add:'-1' }}">
+                    <svg class="action-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                    <span>Anterior</span>
+                  </a>
+                {% endif %}
+                <span>Página {{ paginacion.page }} de {{ paginacion.total_paginas }}</span>
+                {% if paginacion.page < paginacion.total_paginas %}
+                  <a class="action-icon-btn" href="?{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}&page={{ paginacion.page|add:'1' }}">
+                    <svg class="action-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                    <span>Siguiente</span>
+                  </a>
+                {% endif %}
               </div>
-
-              <div class="ranking-box">
-                <h3>Top estudiantes</h3>
-                <ol>
-                  {% for item in resumen.top_estudiantes %}
-                    <li>
-                      <span>{{ item.nombre }}</span>
-                      <strong>{{ item.promedio|floatformat:2 }}</strong>
-                    </li>
-                  {% empty %}
-                    <li><span>Sin datos</span></li>
-                  {% endfor %}
-                </ol>
-              </div>
-
-              <div class="ranking-box">
-                <h3>Ejes temáticos</h3>
-                <ol>
-                  {% for item in resumen.top_ejes %}
-                    <li>
-                      <span>{{ item.nombre }}</span>
-                      <strong>{{ item.promedio|floatformat:2 }}</strong>
-                    </li>
-                  {% empty %}
-                    <li><span>Sin datos</span></li>
-                  {% endfor %}
-                </ol>
-              </div>
-            </div>
+            {% endif %}
           {% else %}
-            <p class="muted">Sin datos agregados para el resumen general.</p>
+            <p class="muted">Sin resultados.</p>
           {% endif %}
-        {% endif %}
-      </section>
-    {% endif %}
-
-    {% if request.GET.estudiante %}
-      <section class="panel">
-        <h2>Historial individual · evolución sobre 5,0</h2>
-        {% if historial %}
-          <div class="table-responsive">
-            <table>
-              <thead><tr><th>Fecha</th><th>Curso / grupo</th><th>Simulacro</th><th>Nota / 5,0</th><th>Variación</th><th>Estado</th><th>Evolución</th></tr></thead>
-              <tbody>
-                {% for item in historial %}
-                  <tr>
-                    <td>{{ item.fecha|date:'Y-m-d H:i' }}</td>
-                    <td>{{ item.curso }} · {{ item.grupo }}</td>
-                    <td>{{ item.simulacro }}</td>
-                    <td>{{ item.nota|floatformat:2 }}</td>
-                    <td>{% if item.cambio is not None %}{{ item.cambio|floatformat:2 }}{% else %}—{% endif %}</td>
-                    <td>{{ item.estado }}</td>
-                    <td>
-                      <div role="img" aria-label="Calificación {{ item.nota }} sobre 5" style="background:#e5e7eb;border-radius:4px;height:10px;width:100px">
-                        <div style="background:#2563eb;border-radius:4px;height:10px;width:{% widthratio item.nota 5 100 %}px"></div>
-                      </div>
-                    </td>
-                  </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        {% else %}
-          <p>Este estudiante aún no tiene intentos finalizados.</p>
-        {% endif %}
-      </section>
-    {% endif %}
-
-    <section class="panel">
-      <h2>Resultados</h2>
-      {% if tablas %}
-        <div class="table-responsive">
-          <table>
-            <thead>
-              <tr>
-                <th>Estudiante</th>
-                {% if puede_ver_identificacion %}<th>Identificación</th>{% endif %}
-                <th>Curso</th>
-                <th>Grupo</th>
-                <th>Simulacro</th>
-                <th>Fecha</th>
-                <th>Nota / 5,0</th>
-                <th>Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for fila in tablas %}
-                <tr>
-                  <td>{{ fila.usuario }}</td>
-                  {% if puede_ver_identificacion %}<td>{{ fila.identificacion }}</td>{% endif %}
-                  <td>{{ fila.curso }}</td>
-                  <td>{{ fila.grupo }}</td>
-                  <td>{{ fila.simulacro }}</td>
-                  <td>{{ fila.fecha }}</td>
-                  <td>{{ fila.nota|floatformat:2 }}</td>
-                  <td>{{ fila.estado }}</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-
-        {% if paginacion.total_paginas > 1 %}
-          <div class="pagination">
-            {% if paginacion.page > 1 %}
-              <a href="?{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}&page={{ paginacion.page|add:'-1' }}">Anterior</a>
-            {% endif %}
-            <span>Página {{ paginacion.page }} de {{ paginacion.total_paginas }}</span>
-            {% if paginacion.page < paginacion.total_paginas %}
-              <a href="?{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}&page={{ paginacion.page|add:'1' }}">Siguiente</a>
-            {% endif %}
-          </div>
-        {% endif %}
-      {% else %}
-        <p>Sin resultados.</p>
-      {% endif %}
+        </section>
+      </div>
     </section>
   </main>
-
 {% endblock %}

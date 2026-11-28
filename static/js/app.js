@@ -8,11 +8,14 @@ import {
 } from "./auth.js";
 import {
   initializeFormValidation,
+  openModal,
   renderPagination,
   renderTable,
   showToast,
 } from "./components.js";
 import { formatDateParts, formatDateTime } from "./dateUtils.js";
+import { renderHomeDashboard } from "./homeDashboard.js";
+import { ACTION_ICONS, iconLabel } from "./icons.js";
 
 (() => {
   "use strict";
@@ -27,7 +30,6 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
   const loginForm = document.querySelector("#login-form");
   const logoutButton = document.querySelector("#logout-button");
   const accountName = document.querySelector("#account-name");
-  const sidebarToggle = document.querySelector("#sidebar-toggle");
   const endpoints = {
     profile: "/api/auth/me/",
     users: "/api/usuarios/",
@@ -50,16 +52,6 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
   let questionsPage = 1;
   let questionFilters = { search: "", categoria: "", tipo: "", estado: "" };
   let resultsFilters = { cuestionario_id: "", usuario_id: "" };
-
-  if (sidebarToggle && dashboardView) {
-    sidebarToggle.addEventListener("click", () => {
-      dashboardView.classList.toggle("sidebar-collapsed");
-      const isCollapsed = dashboardView.classList.contains("sidebar-collapsed");
-      sidebarToggle.textContent = isCollapsed ? "⟩" : "⟨";
-      sidebarToggle.setAttribute("aria-label", isCollapsed ? "Expandir panel" : "Contraer panel");
-      sidebarToggle.setAttribute("title", isCollapsed ? "Expandir panel" : "Contraer panel");
-    });
-  }
 
   const escapeHtml = (value) =>
     String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -170,12 +162,12 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
     || profile?.rol?.toLowerCase() === "administrador";
 
   function buildNavigation() {
-    const pages = [{ id: "home", label: "Inicio" }];
+    const pages = [{ id: "home", label: "Inicio", icon: "house.svg" }];
     if (["VER", "CREAR", "EDITAR", "DESACTIVAR"].some((action) => hasPermission("USUARIOS", action))) {
-      pages.push({ id: "users", label: "Usuarios" });
+      pages.push({ id: "users", label: "Usuarios", icon: "users.svg" });
     }
     if (["VER", "CREAR", "EDITAR", "DESACTIVAR"].some((action) => hasPermission("ROLES", action))) {
-      pages.push({ id: "roles", label: "Roles y permisos" });
+      pages.push({ id: "roles", label: "Roles y permisos", icon: "shield-check.svg" });
     }
     if (
       hasPermission("CATEGORIAS", "VER")
@@ -187,7 +179,7 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
       || hasPermission("PREGUNTAS", "DESACTIVAR")
       || hasPermission("PREGUNTAS", "VER")
     ) {
-      pages.push({ id: "questions", label: "Banco de preguntas" });
+      pages.push({ id: "questions", label: "Banco de preguntas", icon: "school.svg" });
     }
     if (
       hasPermission("CUESTIONARIOS", "GESTIONAR")
@@ -196,7 +188,7 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
       || hasPermission("CUESTIONARIOS", "EDITAR")
       || hasPermission("CUESTIONARIOS", "DESACTIVAR")
     ) {
-      pages.push({ id: "quizzes", label: "Cuestionarios" });
+      pages.push({ id: "quizzes", label: "Cuestionarios", icon: "route.svg" });
     }
     if (
       hasPermission("IMPORTACION", "IMPORTAR")
@@ -204,39 +196,37 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
       || hasPermission("IMPORTACIONES", "CREAR")
       || hasPermission("IMPORTACIONES", "VER")
     ) {
-      pages.push({ id: "imports", label: "Importar Excel" });
+      pages.push({ id: "imports", label: "Importar Excel", icon: "download.svg" });
     }
     if (hasPermission("CONFIGURACION", "EDITAR")) {
-      pages.push({ id: "config", label: "Configuración" });
+      pages.push({ id: "config", label: "Configuración", icon: "menu.svg" });
     }
     if (hasPermission("CUESTIONARIOS", "VER_DISPONIBLES")) {
-      pages.push({ id: "available", label: "Presentar prueba" });
+      pages.push({ id: "available", label: "Presentar prueba", icon: "circle-check.svg" });
     }
     if (hasPermission("RESULTADOS", "VER") || hasPermission("RESULTADOS", "VER_PROPIA_NOTA")) {
-      pages.push({ id: "results", label: "Resultados" });
+      pages.push({ id: "results", label: "Resultados", icon: "eye.svg" });
     }
     if (hasPermission("REPORTES", "VER")) {
-      pages.push({ id: "reports", label: "Consultas y reportes" });
+      pages.push({ id: "reports", label: "Consultas y reportes", icon: "search.svg" });
     }
     navigation.innerHTML = pages.map((page) =>
-      `<button class="nav-link ${activePage === page.id ? "active" : ""}" data-page="${page.id}">${page.label}</button>`
+      `<button class="nav-link ${activePage === page.id ? "active" : ""}" type="button" data-page="${page.id}"><img class="nav-icon" src="/static/icons/${page.icon}" width="24" height="24" alt="" aria-hidden="true"><span>${page.label}</span></button>`
     ).join("");
     navigation.querySelectorAll("[data-page]").forEach((button) => {
       button.addEventListener("click", () => loadPage(button.dataset.page));
     });
   }
 
-  function renderHome() {
-    const permissionCount = profile.permisos?.length || 0;
-      const rolEstudiante = profile.rol?.toLowerCase() === "estudiante";
-      pageContent.innerHTML = `
-      <div class="page-header"><div><p class="eyebrow">Resumen</p><h1>Hola, ${escapeHtml(profile.nombre)}</h1>
-        <p>${rolEstudiante ? "Consulta cuestionarios disponibles y revisa tus resultados." : "Administra el banco de preguntas, los cuestionarios y el seguimiento académico."}</p></div><span class="badge">${escapeHtml(profile.rol)}</span></div>
-      <div class="grid-cards">
-        <article class="card"><p class="eyebrow">Cuenta</p><h3>${escapeHtml(profile.codigo)}</h3><p>${escapeHtml(profile.correo)}</p></article>
-        <article class="card"><p class="eyebrow">Acceso</p><h3>${permissionCount} permisos asignados</h3><p>Las acciones se validan también en el servidor.</p></article>
-        <article class="card"><p class="eyebrow">Estado</p><h3>${escapeHtml(profile.estado)}</h3><p>Consulta las opciones habilitadas en el menú.</p></article>
-      </div>`;
+  const VERIFIED_BADGE_ICON = '<img class="verified-icon" src="/static/icons/shield-check-green.svg" width="18" height="18" alt="Verificado">';
+
+  async function renderHome() {
+    await renderHomeDashboard({
+      container: pageContent,
+      profile,
+      hasPermission,
+      navigate: loadPage,
+    });
   }
 
   async function loadUsers(page = usersPage) {
@@ -252,71 +242,100 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
         : Promise.resolve([]),
     ]);
     const users = pageData.results || pageData;
+    const totalCount = typeof pageData.count === "number" ? pageData.count : users.length;
+    const defaultStudentRole = roles.find((role) => role.nombre?.toLowerCase() === "estudiante");
+    const hasActiveFilters = Boolean(usersFilters.search || usersFilters.rol || usersFilters.estado);
     pageContent.innerHTML = `
-      <div class="page-header"><div><p class="eyebrow">Administración</p><h1>Usuarios</h1><p>Crea cuentas y asígnales un rol.</p></div></div>
-      <section class="card"><h2>Crear usuario</h2>
+      <section class="card" hidden>
         <form id="user-form" class="form-grid">
-          <label>Nombre<input name="nombre" required maxlength="150"></label>
-          <label>Código<input name="codigo" required maxlength="30"></label>
-          <label>Correo<input name="correo" type="email" required maxlength="150"></label>
-          <label>Contraseña temporal<input name="password" type="password" required minlength="8"></label>
-          <label>Rol<select name="rol" required>${roles.map((role) => `<option value="${role.id}">${escapeHtml(role.nombre)}</option>`).join("")}</select></label>
-          <div class="toolbar"><button class="button button-primary">Crear usuario</button></div>
+          <label class="span-full">Nombre completo<input name="nombre" required maxlength="150" placeholder="Ej. María Gómez"></label>
+          <label>Código institucional<input name="codigo" required maxlength="30" placeholder="Ej. EST-2026-01"></label>
+          <label>Correo electrónico<input name="correo" type="email" required maxlength="150" placeholder="correo@institucion.edu.co"></label>
+          <label>Rol<select name="rol" required>${roles.map((role) => `<option value="${role.id}" ${defaultStudentRole && Number(role.id) === Number(defaultStudentRole.id) ? "selected" : ""}>${escapeHtml(role.nombre)}</option>`).join("")}</select></label>
+          <label>Contraseña temporal<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="Mínimo 8 caracteres"><small class="field-hint">Mínimo 8 caracteres; evita claves comunes o solo números.</small></label>
+          <div class="modal-actions">
+            <button class="action-icon-btn" type="button" data-cancel-create>${iconLabel("cancel", "Cancelar")}</button>
+            <button class="action-icon-btn is-primary" type="submit">${iconLabel("userPlus", "Crear usuario")}</button>
+          </div>
         </form>
       </section>
-      <section class="section"><h2>Cuentas registradas</h2>
-      <form id="users-filter" class="form-grid">
-        <label>Buscar<input name="search" value="${escapeHtml(usersFilters.search)}" placeholder="Nombre, código, correo o teléfono"></label>
-        <label>Rol<select name="rol"><option value="">Todos los roles</option>${roles.map((role) => `<option value="${role.id}" ${String(usersFilters.rol) === String(role.id) ? "selected" : ""}>${escapeHtml(role.nombre)}</option>`).join("")}</select></label>
-        <label>Estado<select name="estado"><option value="">Todos los estados</option><option value="ACTIVO" ${usersFilters.estado === "ACTIVO" ? "selected" : ""}>Activo</option><option value="INACTIVO" ${usersFilters.estado === "INACTIVO" ? "selected" : ""}>Inactivo</option></select></label>
-        <div class="toolbar"><button class="button button-quiet">Filtrar</button></div>
-      </form>${renderTable(
-        ["Nombre", "Código", "Correo", "Rol", "Estado", "Acción"],
-        users.map((user) => `<tr><td>${escapeHtml(user.nombre)}</td><td>${escapeHtml(user.codigo)}</td><td>${escapeHtml(user.correo)}</td><td>${escapeHtml(user.rol_nombre)}</td><td>${escapeHtml(user.estado)}</td><td><button class="button button-quiet" data-toggle-user="${user.id}" data-state="${escapeHtml(user.estado)}">${user.estado === "ACTIVO" ? "Desactivar" : "Activar"}</button><button class="button button-quiet" data-reset-password="${user.id}">Restablecer contraseña</button></td></tr>`)
-      )}${renderPagination({ page: usersPage, hasPrevious: Boolean(pageData.previous), hasNext: Boolean(pageData.next), previousId: "users-prev", nextId: "users-next" })}</section>`;
+      <section class="card users-panel">
+        <div class="section-header-row">
+          <h2>Cuentas registradas</h2>
+          <div class="section-header-actions" id="users-header-actions">
+            <span class="badge">${totalCount} ${totalCount === 1 ? "usuario" : "usuarios"}</span>
+          </div>
+        </div>
+        <form id="users-filter" class="filter-bar">
+          <label>Buscar<input name="search" type="search" value="${escapeHtml(usersFilters.search)}" placeholder="Nombre, código o correo"></label>
+          <label>Rol<select name="rol"><option value="">Todos los roles</option>${roles.map((role) => `<option value="${role.id}" ${String(usersFilters.rol) === String(role.id) ? "selected" : ""}>${escapeHtml(role.nombre)}</option>`).join("")}</select></label>
+          <label>Estado<select name="estado"><option value="">Todos los estados</option><option value="ACTIVO" ${usersFilters.estado === "ACTIVO" ? "selected" : ""}>Activo</option><option value="INACTIVO" ${usersFilters.estado === "INACTIVO" ? "selected" : ""}>Inactivo</option></select></label>
+          <div class="filter-bar-actions">
+            <button class="action-icon-btn is-primary" type="submit">${iconLabel("filter", "Filtrar")}</button>
+            ${hasActiveFilters ? `<button class="action-icon-btn" type="button" id="users-filter-clear">${iconLabel("clear", "Limpiar")}</button>` : ""}
+          </div>
+        </form>
+        ${renderTable(
+          ["Nombre", "Código", "Correo", "Rol", "Estado", "Acciones"],
+          users.map((user) => `<tr>
+            <td><strong>${escapeHtml(user.nombre)}</strong></td>
+            <td>${escapeHtml(user.codigo)}</td>
+            <td class="email-cell">${escapeHtml(user.correo)}</td>
+            <td>${escapeHtml(user.rol_nombre)}</td>
+            <td><span class="badge ${user.estado === "ACTIVO" ? "badge-success" : "badge-muted"}">${escapeHtml(user.estado)}</span></td>
+            <td><div class="table-actions"><button class="action-icon-btn ${user.estado === "ACTIVO" ? "is-warn" : "is-teal"}" type="button" data-toggle-user="${user.id}" data-state="${escapeHtml(user.estado)}" title="${user.estado === "ACTIVO" ? "Desactivar usuario" : "Activar usuario"}">${user.estado === "ACTIVO" ? ACTION_ICONS.deactivate : ACTION_ICONS.activate}<span>${user.estado === "ACTIVO" ? "Desactivar" : "Activar"}</span></button><button class="action-icon-btn" type="button" data-reset-password="${user.id}" title="Restaurar contraseña">${ACTION_ICONS.key}<span>Restaurar clave</span></button></div></td>
+          </tr>`),
+          { searchable: false }
+        )}
+        ${renderPagination({ page: usersPage, hasPrevious: Boolean(pageData.previous), hasNext: Boolean(pageData.next), previousId: "users-prev", nextId: "users-next" })}
+      </section>`;
     const createForm = document.querySelector("#user-form");
-    const createSection = createForm.closest(".card");
-    createSection.hidden = true;
     const createButton = document.createElement("button");
-    createButton.className = "button button-primary";
+    createButton.className = "action-icon-btn is-primary";
     createButton.type = "button";
-    createButton.textContent = "Crear usuario";
+    createButton.innerHTML = iconLabel("userPlus", "Crear usuario");
     createButton.hidden = !hasPermission("USUARIOS", "CREAR");
-    document.querySelector(".page-header").append(createButton);
+    document.querySelector("#users-header-actions").append(createButton);
     let createModal = null;
     createButton.addEventListener("click", () => {
       createForm.reset();
+      if (defaultStudentRole) createForm.elements.rol.value = String(defaultStudentRole.id);
       createModal = openModal({ title: "Crear usuario", content: createForm });
     });
-    const usersTable = [...pageContent.querySelectorAll(".table-wrap")]
-      .find((table) => table.closest("section")?.querySelector("h2")?.textContent === "Cuentas registradas");
+    createForm.querySelector("[data-cancel-create]")?.addEventListener("click", () => createModal?.close());
+    const usersTable = pageContent.querySelector(".users-panel .table-wrap");
     usersTable?.querySelectorAll("[data-table-row]").forEach((row, index) => {
       const user = users[index];
-      const actionCell = row.lastElementChild;
+      const actionBox = row.querySelector(".table-actions");
+      if (!actionBox) return;
       if (!hasPermission("USUARIOS", "DESACTIVAR")) {
-        actionCell.querySelector("[data-toggle-user]")?.remove();
+        actionBox.querySelector("[data-toggle-user]")?.remove();
       }
       if (!hasPermission("USUARIOS", "EDITAR")) {
-        actionCell.querySelector("[data-reset-password]")?.remove();
+        actionBox.querySelector("[data-reset-password]")?.remove();
       }
       if (!user || !hasPermission("USUARIOS", "EDITAR")) return;
       const editButton = document.createElement("button");
       editButton.type = "button";
-      editButton.className = "button button-quiet";
-      editButton.textContent = "Editar";
+      editButton.className = "action-icon-btn";
+      editButton.title = "Editar usuario";
+      editButton.innerHTML = `${ACTION_ICONS.edit}<span>Editar</span>`;
       editButton.addEventListener("click", () => {
         const form = document.createElement("form");
         form.className = "form-grid";
         form.innerHTML = `
-          <label>Nombre<input name="nombre" value="${escapeHtml(user.nombre)}" required maxlength="150"></label>
-          <label>Código<input name="codigo" value="${escapeHtml(user.codigo)}" required maxlength="30"></label>
-          <label>Correo<input name="correo" type="email" value="${escapeHtml(user.correo)}" required maxlength="150"></label>
+          <label class="span-full">Nombre completo<input name="nombre" value="${escapeHtml(user.nombre)}" required maxlength="150"></label>
+          <label>Código institucional<input name="codigo" value="${escapeHtml(user.codigo)}" required maxlength="30"></label>
+          <label>Correo electrónico<input name="correo" type="email" value="${escapeHtml(user.correo)}" required maxlength="150"></label>
           <label>Rol<select name="rol" required>${roles.map((role) => `<option value="${role.id}" ${Number(user.rol) === Number(role.id) ? "selected" : ""}>${escapeHtml(role.nombre)}</option>`).join("")}</select></label>
-          <label>Teléfono<input name="telefono" value="${escapeHtml(user.telefono || "")}" maxlength="20"></label>
-          <label>Foto<input name="foto" value="${escapeHtml(user.foto || "")}" maxlength="255"></label>
-          <label>Nueva contraseña (opcional)<input name="password" type="password" minlength="8" autocomplete="new-password"></label>
-          <div class="toolbar"><button class="button button-primary">Guardar cambios</button></div>`;
+          <label>Teléfono (opcional)<input name="telefono" value="${escapeHtml(user.telefono || "")}" maxlength="20"></label>
+          <label class="span-full">Nueva contraseña (opcional)<input name="password" type="password" minlength="8" autocomplete="new-password" placeholder="Déjalo vacío para mantener la actual"></label>
+          <div class="modal-actions">
+            <button class="action-icon-btn" type="button" data-cancel-edit>${iconLabel("cancel", "Cancelar")}</button>
+            <button class="action-icon-btn is-primary" type="submit">${iconLabel("save", "Guardar")}</button>
+          </div>`;
         const modal = openModal({ title: `Editar ${user.nombre}`, content: form });
+        form.querySelector("[data-cancel-edit]")?.addEventListener("click", () => modal.close());
         form.addEventListener("submit", async (event) => {
           event.preventDefault();
           if (!form.reportValidity()) return;
@@ -334,11 +353,15 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
           }
         });
       });
-      actionCell.prepend(editButton);
+      actionBox.prepend(editButton);
     });
     document.querySelector("#users-filter").addEventListener("submit", async (event) => {
       event.preventDefault();
       usersFilters = Object.fromEntries(new FormData(event.currentTarget));
+      await loadUsers(1);
+    });
+    document.querySelector("#users-filter-clear")?.addEventListener("click", async () => {
+      usersFilters = { search: "", rol: "", estado: "" };
       await loadUsers(1);
     });
     document.querySelector("#users-prev").addEventListener("click", () => loadUsers(Math.max(1, usersPage - 1)));
@@ -373,16 +396,33 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
       });
     });
     document.querySelectorAll("[data-reset-password]").forEach((button) => {
-      button.addEventListener("click", async () => {
-        const password = window.prompt("Ingresa la nueva contraseña (mínimo 8 caracteres):");
-        if (!password) return;
-        try {
-          await api(`${endpoints.users}${button.dataset.resetPassword}/restablecer-contrasena/`, {
-            method: "POST",
-            body: JSON.stringify({ password }),
-          });
-          showMessage("Contraseña restablecida correctamente.", "success");
-        } catch (error) { showMessage(error.message, "error"); }
+      button.addEventListener("click", () => {
+        const form = document.createElement("form");
+        form.className = "form-stack";
+        form.innerHTML = `
+          <label>Nueva contraseña<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="Mínimo 8 caracteres"><small class="field-hint">Mínimo 8 caracteres; evita claves comunes o solo números.</small></label>
+          <div class="modal-actions">
+            <button class="action-icon-btn" type="button" data-cancel-reset>${iconLabel("cancel", "Cancelar")}</button>
+            <button class="action-icon-btn is-primary" type="submit">${iconLabel("key", "Actualizar")}</button>
+          </div>`;
+        const modal = openModal({ title: "Restaurar contraseña", content: form });
+        form.querySelector("[data-cancel-reset]")?.addEventListener("click", () => modal.close());
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          if (!form.reportValidity()) return;
+          const password = form.elements.password.value;
+          try {
+            await api(`${endpoints.users}${button.dataset.resetPassword}/restablecer-contrasena/`, {
+              method: "POST",
+              body: JSON.stringify({ password }),
+            });
+            modal.close();
+            showMessage("Contraseña restablecida correctamente.", "success");
+          } catch (error) {
+            showFieldErrors(form, error);
+            showMessage(error.message, "error");
+          }
+        });
       });
     });
   }
@@ -410,7 +450,6 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
         }).join("")}</div>
       </section>`).join("");
     pageContent.innerHTML = `
-      <div class="page-header"><div><p class="eyebrow">Autorización</p><h1>Roles y permisos</h1><p>Configura el acceso que se aplica en la API.</p></div></div>
       <section class="card"><h2 id="role-form-title">Crear rol personalizado</h2>
         <form id="role-form" class="form-stack">
           <input name="id" type="hidden">
@@ -419,11 +458,14 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
           <label>Descripción<textarea name="descripcion"></textarea></label>
           <label>Permisos y alcance</label>
           <div class="permission-matrix">${permissionMatrix}</div>
-          <div class="toolbar"><button class="button button-primary">Guardar rol</button><button class="button button-quiet" type="reset">Limpiar</button></div>
+          <div class="toolbar">
+            <button class="action-icon-btn is-primary" type="submit">${iconLabel("save", "Guardar rol")}</button>
+            <button class="action-icon-btn" type="reset">${iconLabel("clear", "Limpiar")}</button>
+          </div>
         </form>
       </section>
       <section class="section"><h2>Roles actuales</h2><div class="grid-cards">${roles.map((role) =>
-        `<article class="card"><h3>${escapeHtml(role.nombre)}</h3><p>${escapeHtml(role.descripcion || "Sin descripción")}</p><p>${role.permisos_configurados.length} permisos · ${escapeHtml(role.estado)}</p>${hasPermission("ROLES", "EDITAR") ? `<button class="button button-quiet" data-edit-role="${role.id}">Editar permisos</button>` : ""}${hasPermission("ROLES", "DESACTIVAR") && !["administrador", "estudiante"].includes(role.nombre.toLowerCase()) ? `<button class="button button-quiet" data-toggle-role="${role.id}" data-state="${escapeHtml(role.estado)}">${role.estado === "ACTIVO" ? "Desactivar" : "Activar"}</button>` : ""}</article>`
+        `<article class="card"><h3>${escapeHtml(role.nombre)}</h3><p>${escapeHtml(role.descripcion || "Sin descripción")}</p><p>${role.permisos_configurados.length} permisos · ${escapeHtml(role.estado)}</p><div class="card-actions">${hasPermission("ROLES", "EDITAR") ? `<button class="action-icon-btn" type="button" data-edit-role="${role.id}" title="Editar permisos">${iconLabel("edit", "Editar")}</button>` : ""}${hasPermission("ROLES", "DESACTIVAR") && !["administrador", "estudiante"].includes(role.nombre.toLowerCase()) ? `<button class="action-icon-btn ${role.estado === "ACTIVO" ? "is-warn" : "is-teal"}" type="button" data-toggle-role="${role.id}" data-state="${escapeHtml(role.estado)}" title="${role.estado === "ACTIVO" ? "Desactivar rol" : "Activar rol"}">${iconLabel(role.estado === "ACTIVO" ? "deactivate" : "activate", role.estado === "ACTIVO" ? "Desactivar" : "Activar")}</button>` : ""}</div></article>`
       ).join("")}</div></section>`;
     const form = document.querySelector("#role-form");
     form.closest(".card").hidden = !(
@@ -466,21 +508,21 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
             form.querySelector(`[data-scope="${CSS.escape(key)}"]`).value = assignment.alcance;
           }
         });
-        document.querySelectorAll("[data-toggle-role]").forEach((button) => {
-          button.addEventListener("click", async () => {
-            const estado = button.dataset.state === "ACTIVO" ? "INACTIVO" : "ACTIVO";
-            try {
-              await api(`${endpoints.roles}${button.dataset.toggleRole}/`, {
-                method: "PATCH",
-                body: JSON.stringify({ estado }),
-              });
-              showMessage("Estado del rol actualizado.", "success");
-              await loadRoles();
-            } catch (error) { showMessage(error.message, "error"); }
-          });
-        });
         document.querySelector("#role-form-title").textContent = `Editar ${role.nombre}`;
         form.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+    document.querySelectorAll("[data-toggle-role]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const estado = button.dataset.state === "ACTIVO" ? "INACTIVO" : "ACTIVO";
+        try {
+          await api(`${endpoints.roles}${button.dataset.toggleRole}/`, {
+            method: "PATCH",
+            body: JSON.stringify({ estado }),
+          });
+          showMessage("Estado del rol actualizado.", "success");
+          await loadRoles();
+        } catch (error) { showMessage(error.message, "error"); }
       });
     });
     form.addEventListener("reset", () => {
@@ -502,11 +544,10 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
     ]);
     const questions = questionPage.results || questionPage;
     pageContent.innerHTML = `
-      <div class="page-header"><div><p class="eyebrow">Banco académico</p><h1>Preguntas</h1><p>Organiza categorías y construye preguntas calificables automáticamente.</p></div></div>
       ${hasPermission("CATEGORIAS", "CREAR") || hasPermission("CATEGORIAS", "GESTIONAR") ? `<section class="card"><h2>Nueva categoría</h2><form id="category-form" class="toolbar">
         <input name="nombre" placeholder="Nombre de la categoría" required maxlength="100">
         <input name="descripcion" placeholder="Descripción (opcional)">
-        <button class="button button-primary">Crear categoría</button></form></section>` : ""}
+        <button class="action-icon-btn is-primary" type="submit">${iconLabel("plus", "Crear categoría")}</button></form></section>` : ""}
       <section class="card section"><h2>Nueva pregunta</h2><form id="question-form" class="form-stack">
         <div class="form-grid"><label>Categoría<select name="categoria" required>${categories.filter((item) => item.estado === "Activo").map((item) => `<option value="${item.id}">${escapeHtml(item.nombre)}</option>`).join("")}</select></label>
         <label>Tipo<select name="tipo"><option value="MULTIPLE">Selección múltiple</option><option value="VERDADERO_FALSO">Verdadero o falso</option></select></label></div>
@@ -514,22 +555,23 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
         <label>Enunciado<textarea name="enunciado" required></textarea></label>
         <div class="option-editor">${[1, 2, 3, 4].map((number) => `<div class="option-row"><label>Opción ${number}<input name="opcion_${number}" ${number < 3 ? "required" : ""}><input name="retro_opcion_${number}" placeholder="Retroalimentación de la opción"></label><label class="choice"><input type="radio" name="correcta" value="${number}" ${number === 1 ? "checked" : ""} required> Correcta</label></div>`).join("")}</div>
         <div class="form-grid"><label>Puntaje de referencia<input name="puntaje" type="number" min="0.01" step="0.01" value="1.00" required></label><label>Retroalimentación<textarea name="retroalimentacion"></textarea></label></div>
-        <button class="button button-primary">Guardar pregunta</button>
+        <div class="toolbar"><button class="action-icon-btn is-primary" type="submit">${iconLabel("save", "Guardar pregunta")}</button></div>
       </form></section>
       <section class="section"><h2>Categorías</h2>${renderTable(
         ["Nombre", "Descripción", "Estado", "Acción"],
-        categories.map((category) => `<tr><td>${escapeHtml(category.nombre)}</td><td>${escapeHtml(category.descripcion || "—")}</td><td>${escapeHtml(category.estado)}</td><td>${hasPermission("CATEGORIAS", "EDITAR") || hasPermission("CATEGORIAS", "GESTIONAR") ? `<button class="button button-quiet" data-category="${category.id}" data-state="${escapeHtml(category.estado)}">${category.estado === "Activo" ? "Desactivar" : "Activar"}</button>` : "—"}</td></tr>`)
+        categories.map((category) => `<tr><td>${escapeHtml(category.nombre)}</td><td>${escapeHtml(category.descripcion || "—")}</td><td>${escapeHtml(category.estado)}</td><td><div class="table-actions">${hasPermission("CATEGORIAS", "EDITAR") || hasPermission("CATEGORIAS", "GESTIONAR") ? `<button class="action-icon-btn ${category.estado === "Activo" ? "is-warn" : "is-teal"}" type="button" data-category="${category.id}" data-state="${escapeHtml(category.estado)}" title="${category.estado === "Activo" ? "Desactivar categoría" : "Activar categoría"}">${iconLabel(category.estado === "Activo" ? "deactivate" : "activate", category.estado === "Activo" ? "Desactivar" : "Activar")}</button>` : "—"}</div></td></tr>`)
       )}</section>
       <section class="section"><h2>Banco actual</h2>
-      <form id="questions-filter" class="form-grid">
+      <form id="questions-filter" class="filter-bar">
         <label>Buscar texto<input name="search" value="${escapeHtml(questionFilters.search)}" placeholder="Enunciado o texto base"></label>
         <label>Categoría<select name="categoria"><option value="">Todas</option>${categories.map((item) => `<option value="${item.id}" ${String(questionFilters.categoria) === String(item.id) ? "selected" : ""}>${escapeHtml(item.nombre)}</option>`).join("")}</select></label>
         <label>Tipo<select name="tipo"><option value="">Todos</option><option value="MULTIPLE" ${questionFilters.tipo === "MULTIPLE" ? "selected" : ""}>Selección múltiple</option><option value="VERDADERO_FALSO" ${questionFilters.tipo === "VERDADERO_FALSO" ? "selected" : ""}>Verdadero/Falso</option></select></label>
         <label>Estado<select name="estado"><option value="">Todos</option><option value="Activo" ${questionFilters.estado === "Activo" ? "selected" : ""}>Activo</option><option value="Inactivo" ${questionFilters.estado === "Inactivo" ? "selected" : ""}>Inactivo</option></select></label>
-        <div class="toolbar"><button class="button button-quiet">Filtrar</button></div>
+        <div class="filter-bar-actions"><button class="action-icon-btn is-primary" type="submit">${iconLabel("filter", "Filtrar")}</button></div>
       </form>${renderTable(
         ["Pregunta", "Categoría", "Tipo", "Opciones", "Estado", "Acción"],
-        questions.map((question) => `<tr><td>${escapeHtml(question.enunciado)}</td><td>${escapeHtml(question.categoria_nombre)}</td><td>${escapeHtml(question.tipo)}</td><td>${question.opciones.length}</td><td>${escapeHtml(question.estado)}</td><td>${hasPermission("PREGUNTAS", "EDITAR") ? `<button class="button button-quiet" data-edit-question="${question.id}">Editar</button><button class="button button-quiet" data-question-state="${question.id}" data-state="${escapeHtml(question.estado)}">${question.estado === "Activo" ? "Desactivar" : "Activar"}</button>` : ""}</td></tr>`)
+        questions.map((question) => `<tr><td>${escapeHtml(question.enunciado)}</td><td>${escapeHtml(question.categoria_nombre)}</td><td>${escapeHtml(question.tipo)}</td><td>${question.opciones.length}</td><td>${escapeHtml(question.estado)}</td><td><div class="table-actions">${hasPermission("PREGUNTAS", "EDITAR") ? `<button class="action-icon-btn" type="button" data-edit-question="${question.id}" title="Editar pregunta">${iconLabel("edit", "Editar")}</button><button class="action-icon-btn ${question.estado === "Activo" ? "is-warn" : "is-teal"}" type="button" data-question-state="${question.id}" data-state="${escapeHtml(question.estado)}" title="${question.estado === "Activo" ? "Desactivar pregunta" : "Activar pregunta"}">${iconLabel(question.estado === "Activo" ? "deactivate" : "activate", question.estado === "Activo" ? "Desactivar" : "Activar")}</button>` : ""}</div></td></tr>`),
+        { searchable: false }
       )}${renderPagination({ page: questionsPage, hasPrevious: Boolean(questionPage.previous), hasNext: Boolean(questionPage.next), previousId: "questions-prev", nextId: "questions-next" })}</section>`;
     document.querySelector("#questions-filter").addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -566,15 +608,16 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
       if (!category || !hasPermission("CATEGORIAS", "EDITAR")) return;
       const editButton = document.createElement("button");
       editButton.type = "button";
-      editButton.className = "button button-quiet";
-      editButton.textContent = "Editar";
+      editButton.className = "action-icon-btn";
+      editButton.title = "Editar categoría";
+      editButton.innerHTML = iconLabel("edit", "Editar");
       editButton.addEventListener("click", () => {
         const form = document.createElement("form");
         form.className = "form-stack";
         form.innerHTML = `
           <label>Nombre<input name="nombre" value="${escapeHtml(category.nombre)}" required maxlength="100"></label>
           <label>Descripción<textarea name="descripcion">${escapeHtml(category.descripcion || "")}</textarea></label>
-          <div class="toolbar"><button class="button button-primary">Guardar categoría</button></div>`;
+          <div class="toolbar"><button class="action-icon-btn is-primary" type="submit">${iconLabel("save", "Guardar")}</button></div>`;
         const modal = openModal({ title: "Editar categoría", content: form });
         form.addEventListener("submit", async (event) => {
           event.preventDefault();
@@ -592,7 +635,7 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
           }
         });
       });
-      row.lastElementChild.prepend(editButton);
+      (row.querySelector(".table-actions") || row.lastElementChild).prepend(editButton);
     });
     document.querySelectorAll("[data-category]").forEach((button) => {
       button.addEventListener("click", async () => {
@@ -653,7 +696,8 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
           questionForm.querySelector(`[name="correcta"][value="${number}"]`).checked = option.es_correcta;
         });
         questionForm.elements.tipo.dispatchEvent(new Event("change"));
-        questionForm.querySelector("button[type='submit'],button:not([type])").textContent = "Actualizar pregunta";
+        const submitBtn = questionForm.querySelector("button[type='submit'],button:not([type])");
+        if (submitBtn) submitBtn.innerHTML = iconLabel("save", "Actualizar pregunta");
         questionForm.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     });
@@ -699,7 +743,6 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
       canConfigure ? fetchAllPages(endpoints.questions, { estado: "Activo" }) : Promise.resolve([]),
     ]);
     pageContent.innerHTML = `
-      <div class="page-header"><div><p class="eyebrow">Evaluaciones</p><h1>Cuestionarios</h1><p>Programa pruebas y define su calificación e intentos.</p></div></div>
       <section class="card"><h2>Configurar cuestionario</h2><form id="quiz-form" class="form-stack">
         <div class="form-grid"><label>Nombre<input name="nombre" required maxlength="150"></label><label>Estado<select name="estado"><option value="BORRADOR">Borrador</option><option value="PROGRAMADO">Programado</option><option value="DISPONIBLE">Disponible</option><option value="CERRADO">Cerrado</option></select></label></div>
         <label>Descripción<textarea name="descripcion"></textarea></label>
@@ -708,11 +751,11 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
         <div class="form-grid"><label>Calificación máxima<input name="calificacion_maxima" type="number" min="0.01" step="0.01" value="5.00" required></label><label>Calificación de aprobación<input name="calificacion_aprobacion" type="number" min="0" step="0.01" value="3.00" required></label></div>
         <div class="check-grid"><label class="check-row"><input name="mezclar_preguntas" type="checkbox" checked> Mezclar preguntas</label><label class="check-row"><input name="mezclar_respuestas" type="checkbox" checked> Mezclar respuestas</label><label class="check-row"><input name="permitir_revision" type="checkbox" checked> Permitir revisión al finalizar</label></div>
         <h3>Preguntas, orden y puntaje</h3><div class="check-grid">${questions.filter((item) => item.estado === "Activo").map((question, index) => `<div class="check-row"><input type="checkbox" data-question="${question.id}"><span>${escapeHtml(question.enunciado)} <span class="question-config"><label>Orden<input data-order="${question.id}" type="number" min="1" value="${index + 1}" aria-label="Orden de la pregunta"></label><label>Puntaje<input data-score="${question.id}" type="number" min="0.01" step="0.01" value="${escapeHtml(question.puntaje)}" aria-label="Puntaje"></label></span></span></div>`).join("")}</div>
-        <button class="button button-primary">Guardar cuestionario</button>
+        <div class="toolbar"><button class="action-icon-btn is-primary" type="submit">${iconLabel("save", "Guardar cuestionario")}</button></div>
       </form></section>
       <section class="section"><h2>Cuestionarios creados</h2>${renderTable(
         ["Nombre", "Apertura", "Cierre", "Estado", "Preguntas", "Acciones"],
-        quizzes.map((quiz) => `<tr><td>${escapeHtml(quiz.nombre)}</td><td>${formatDateTime(quiz.fecha_apertura)}</td><td>${formatDateTime(quiz.fecha_cierre)}</td><td><span class="badge">${escapeHtml(quiz.estado_efectivo || quiz.estado)}</span></td><td>${quiz.preguntas.length}</td><td>${hasPermission("CUESTIONARIOS", "EDITAR") ? `<button class="button button-quiet" data-edit-quiz="${quiz.id}">Editar</button>` : ""}${hasPermission("CUESTIONARIOS", "EDITAR") ? `<button class="button button-quiet" data-publish-quiz="${quiz.id}">Publicar</button>` : ""}${hasPermission("CUESTIONARIOS", "DESACTIVAR") ? `<button class="button button-quiet" data-disable-quiz="${quiz.id}">Desactivar</button>` : ""}</td></tr>`)
+        quizzes.map((quiz) => `<tr><td>${escapeHtml(quiz.nombre)}</td><td>${formatDateTime(quiz.fecha_apertura)}</td><td>${formatDateTime(quiz.fecha_cierre)}</td><td><span class="badge">${escapeHtml(quiz.estado_efectivo || quiz.estado)}</span></td><td>${quiz.preguntas.length}</td><td><div class="table-actions">${hasPermission("CUESTIONARIOS", "EDITAR") ? `<button class="action-icon-btn" type="button" data-edit-quiz="${quiz.id}" title="Editar cuestionario">${iconLabel("edit", "Editar")}</button>` : ""}${hasPermission("CUESTIONARIOS", "EDITAR") ? `<button class="action-icon-btn is-teal" type="button" data-publish-quiz="${quiz.id}" title="Publicar cuestionario">${iconLabel("publish", "Publicar")}</button>` : ""}${hasPermission("CUESTIONARIOS", "DESACTIVAR") ? `<button class="action-icon-btn is-warn" type="button" data-disable-quiz="${quiz.id}" title="Desactivar cuestionario">${iconLabel("deactivate", "Desactivar")}</button>` : ""}</div></td></tr>`)
       )}</section>`;
     const form = document.querySelector("#quiz-form");
     form.closest(".card").hidden = !canConfigure;
@@ -748,7 +791,8 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
           form.querySelector(`[data-order="${id}"]`).value = relation.orden;
           form.querySelector(`[data-score="${id}"]`).value = relation.puntaje;
         });
-        form.querySelector("button[type='submit'],button:not([type])").textContent = "Actualizar cuestionario";
+        const quizSubmitBtn = form.querySelector("button[type='submit'],button:not([type])");
+        if (quizSubmitBtn) quizSubmitBtn.innerHTML = iconLabel("save", "Actualizar cuestionario");
         form.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     });
@@ -819,14 +863,19 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
       canImport ? api(endpoints.quizzes) : Promise.resolve([]),
     ]);
     pageContent.innerHTML = `
-      <div class="page-header"><div><p class="eyebrow">Carga masiva</p><h1>Importar preguntas desde Excel</h1><p>Descarga la plantilla, revisa las filas y confirma la importación cuando estés listo. Puedes importar solo al banco o añadir preguntas a un cuestionario sin intentos. Las preguntas ya existentes se cuentan como duplicadas, no como errores.</p></div>${canImport ? `<button id="download-import-template" class="button button-quiet" type="button">Descargar plantilla .xlsx</button>` : ""}</div>
       ${canImport ? `<section class="card"><form id="import-form" class="form-stack">
         <label>Destino de las preguntas<select name="cuestionario_id"><option value="">Solo banco de preguntas</option>${quizzes.map((quiz) => `<option value="${quiz.id}">${escapeHtml(quiz.nombre)}</option>`).join("")}</select></label>
         <label>Libro Excel (.xlsx)<input class="file-input" name="archivo" type="file" accept=".xlsx" required></label>
-        <div class="toolbar"><button class="button button-primary">Previsualizar filas</button><button id="confirm-import" class="button button-primary" type="button" hidden>Confirmar importación</button></div>
+        <div class="toolbar"><button class="action-icon-btn is-primary" type="submit">${iconLabel("eye", "Previsualizar")}</button><button id="confirm-import" class="action-icon-btn is-primary" type="button" hidden>${iconLabel("check", "Confirmar")}</button>${!canViewHistory ? `<button id="download-import-template" class="action-icon-btn is-teal" type="button" title="Descargar plantilla Excel">${iconLabel("download", "Plantilla")}</button>` : ""}</div>
       </form><div id="import-preview"></div></section>` : ""}
-      ${canViewHistory ? `<section class="section"><h2>Historial de importaciones</h2>
-        <div class="toolbar"><button id="export-import-history" class="button button-quiet" type="button">Exportar vista a Excel</button></div>
+      ${canViewHistory ? `<section class="section">
+        <div class="section-header-row">
+          <h2>Historial de importaciones</h2>
+          <div class="section-header-actions">
+            ${canImport ? `<button id="download-import-template" class="action-icon-btn is-teal" type="button" title="Descargar plantilla Excel">${iconLabel("download", "Plantilla")}</button>` : ""}
+            <button id="export-import-history" class="action-icon-btn is-teal" type="button" title="Exportar historial a Excel">${iconLabel("download", "Exportar Excel")}</button>
+          </div>
+        </div>
         <div class="history-tabs" role="tablist">
           <button type="button" class="history-tab active" data-history-filter="all" role="tab" aria-selected="true">Todas</button>
           <button type="button" class="history-tab" data-history-filter="validas" role="tab" aria-selected="false">Válidas</button>
@@ -988,7 +1037,6 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
   async function loadConfig() {
     const config = await api(endpoints.config);
     pageContent.innerHTML = `
-      <div class="page-header"><div><p class="eyebrow">Administración</p><h1>Configuración institucional</h1><p>Personaliza la identidad y los canales de contacto.</p></div></div>
       <section class="card"><form id="config-form" class="form-stack">
         <div class="form-grid"><label>Nombre del sistema<input name="nombre_sistema" value="${escapeHtml(config.nombre_sistema)}" required maxlength="150"></label>
         <label>Institución<input name="institucion" value="${escapeHtml(config.institucion)}" required maxlength="150"></label>
@@ -996,7 +1044,7 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
         <label>Correo de contacto<input name="correo_contacto" type="email" value="${escapeHtml(config.correo_contacto || "")}"></label>
         <label>Teléfono de contacto<input name="telefono_contacto" value="${escapeHtml(config.telefono_contacto || "")}" maxlength="20"></label>
         <label>Ruta del logo<input name="logo" value="${escapeHtml(config.logo || "")}" maxlength="255"></label></div>
-        <button class="button button-primary">Guardar configuración</button>
+        <div class="toolbar"><button class="action-icon-btn is-primary" type="submit">${iconLabel("save", "Guardar")}</button></div>
       </form></section>`;
     document.querySelector("#config-form").addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -1012,8 +1060,8 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
 
   async function loadAvailable() {
     const quizzes = await api(endpoints.available);
-    pageContent.innerHTML = `<div class="page-header"><div><p class="eyebrow">Práctica</p><h1>Cuestionarios disponibles</h1><p>Al iniciar se reservará uno de tus intentos.</p></div></div>
-      ${quizzes.length ? `<div class="grid-cards">${quizzes.map((quiz) => `<article class="card"><span class="badge">${quiz.preguntas.length} preguntas</span><h2>${escapeHtml(quiz.nombre)}</h2><p>${escapeHtml(quiz.descripcion || "Sin descripción")}</p><p>${quiz.tiempo_limite_minutos} min · ${quiz.intentos_restantes} intentos restantes de ${quiz.intentos_permitidos} · Nota máxima ${quiz.calificacion_maxima}</p><button class="button button-primary" data-start="${quiz.id}" ${quiz.intentos_restantes < 1 ? "disabled" : ""}>${quiz.intentos_restantes < 1 ? "Sin intentos restantes" : "Iniciar prueba"}</button></article>`).join("")}</div>` : '<div class="empty">No hay cuestionarios abiertos en este momento.</div>'}`;
+    pageContent.innerHTML = `
+      ${quizzes.length ? `<div class="grid-cards">${quizzes.map((quiz) => `<article class="card"><span class="badge">${quiz.preguntas.length} preguntas</span><h2>${escapeHtml(quiz.nombre)}</h2><p>${escapeHtml(quiz.descripcion || "Sin descripción")}</p><p>${quiz.tiempo_limite_minutos} min · ${quiz.intentos_restantes} intentos restantes de ${quiz.intentos_permitidos} · Nota máxima ${quiz.calificacion_maxima}</p><div class="card-actions"><button class="action-icon-btn is-primary" type="button" data-start="${quiz.id}" ${quiz.intentos_restantes < 1 ? "disabled" : ""}>${iconLabel("play", quiz.intentos_restantes < 1 ? "Sin intentos" : "Iniciar prueba")}</button></div></article>`).join("")}</div>` : '<div class="empty">No hay cuestionarios abiertos en este momento.</div>'}`;
     document.querySelectorAll("[data-start]").forEach((button) => {
       button.addEventListener("click", async () => {
         try {
@@ -1035,7 +1083,7 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
         <label class="check-row"><input type="checkbox" data-review="${question.id}" ${question.marcada_para_revision ? "checked" : ""}> Marcar para revisar</label>
       </article>`).join("");
     pageContent.innerHTML = `<div class="page-header"><div><p class="eyebrow">Intento en curso</p><h1>${escapeHtml(attempt.cuestionario_nombre)}</h1><p id="timer" data-deadline="${escapeHtml(attempt.fecha_limite)}"></p></div><span class="badge">${escapeHtml(attempt.estado)}</span></div>
-      <div id="exam-questions">${questionsHtml}</div><button id="submit-attempt" class="button button-primary">Enviar respuestas y calificar</button>`;
+      <div id="exam-questions">${questionsHtml}</div><div class="toolbar"><button id="submit-attempt" class="action-icon-btn is-primary" type="button">${iconLabel("check", "Enviar respuestas")}</button></div>`;
     pageContent.querySelectorAll('input[type="radio"]').forEach((input) => input.addEventListener("change", () => {
       const questionId = Number(input.name.replace("answer-", ""));
       saveAttemptAnswer(attempt.id, questionId, Number(input.value));
@@ -1089,7 +1137,7 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
   function renderAttemptResult(attempt) {
     pageContent.innerHTML = `<div class="page-header"><div><p class="eyebrow">Resultado</p><h1>${escapeHtml(attempt.cuestionario_nombre)}</h1><p>Intento ${attempt.numero_intento} · ${escapeHtml(attempt.estado)} · ${attempt.aprobado ? "Aprobado" : "No aprobado"}</p></div><span class="score">${escapeHtml(attempt.calificacion_final)} / ${escapeHtml(attempt.calificacion_maxima)}</span></div>
       ${attempt.revision_disponible ? attempt.preguntas.map((question, index) => `<article class="question-card"><p class="eyebrow">Pregunta ${index + 1} · ${question.es_correcta ? "Correcta" : "Incorrecta o sin responder"}</p><h2>${escapeHtml(question.enunciado)}</h2>${question.opciones.map((option) => `<p class="choice">${option.es_correcta ? "✓" : "○"} ${escapeHtml(option.texto_opcion)}${option.id === question.opcion_seleccionada_id ? " · Tu respuesta" : ""}</p>`).join("")}${question.retroalimentacion ? `<p class="muted">${escapeHtml(question.retroalimentacion)}</p>` : ""}</article>`).join("") : '<div class="empty">La revisión detallada no está habilitada para este cuestionario.</div>'}
-      <button class="button button-quiet" data-page="results">Ver resultados</button>`;
+      <div class="toolbar"><button class="action-icon-btn" type="button" data-page="results">${iconLabel("list", "Ver resultados")}</button></div>`;
     pageContent.querySelector("[data-page='results']")?.addEventListener("click", () => loadPage("results"));
   }
 
@@ -1132,15 +1180,15 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
     ) {
       quizzes.push({ id: resultsFilters.cuestionario_id, nombre: "Cuestionario filtrado" });
     }
-    pageContent.innerHTML = `<div class="page-header"><div><p class="eyebrow">Seguimiento</p><h1>Resultados</h1><p>Consulta notas, estado de aprobación y duración de los intentos.</p></div></div>
-      ${!ownResults ? `<section class="card"><form id="results-filter" class="form-grid">
-        <label>Cuestionario<select name="cuestionario_id"><option value="">Todos los cuestionarios</option>${quizzes.map((quiz) => `<option value="${quiz.id}" ${String(resultsFilters.cuestionario_id) === String(quiz.id) ? "selected" : ""}>${escapeHtml(quiz.nombre)}</option>`).join("")}</select></label>
-        <label>Estudiante<select name="usuario_id"><option value="">Todos los estudiantes</option>${users.map((user) => `<option value="${user.id}" ${String(resultsFilters.usuario_id) === String(user.id) ? "selected" : ""}>${escapeHtml(user.nombre)} · ${escapeHtml(user.codigo)}</option>`).join("")}</select></label>
-        <div class="toolbar"><button class="button button-quiet">Filtrar resultados</button></div>
+    pageContent.innerHTML = `
+      ${!ownResults ? `<section class="card"><form id="results-filter" class="filter-bar">
+        <label>Cuestionario<select name="cuestionario_id"><option value="">Todos</option>${quizzes.map((quiz) => `<option value="${quiz.id}" ${String(resultsFilters.cuestionario_id) === String(quiz.id) ? "selected" : ""}>${escapeHtml(quiz.nombre)}</option>`).join("")}</select></label>
+        <label>Estudiante<select name="usuario_id"><option value="">Todos</option>${users.map((user) => `<option value="${user.id}" ${String(resultsFilters.usuario_id) === String(user.id) ? "selected" : ""}>${escapeHtml(user.nombre)} · ${escapeHtml(user.codigo)}</option>`).join("")}</select></label>
+        <div class="filter-bar-actions"><button class="action-icon-btn is-primary" type="submit">${iconLabel("filter", "Filtrar")}</button></div>
       </form></section>` : ""}
       ${renderTable(
       ["Cuestionario", "Estudiante", "Intento", "Puntaje", "Calificación", "Aprobación", "Duración", "Estado", "Fecha", "Detalle"],
-      results.map((item) => `<tr><td>${escapeHtml(item.cuestionario_nombre)}</td><td>${escapeHtml(item.usuario_nombre)}</td><td>${item.numero_intento}</td><td>${escapeHtml(item.puntaje_obtenido ?? "En curso")}</td><td>${escapeHtml(item.calificacion_final ?? "—")}</td><td>${item.aprobado === null || item.aprobado === undefined ? "Pendiente" : item.aprobado ? "Aprobado" : "Reprobado"}</td><td>${item.duracion_segundos == null ? "—" : `${Math.floor(item.duracion_segundos / 60)} min ${item.duracion_segundos % 60} s`}</td><td>${escapeHtml(item.estado)}</td><td>${formatDateTime(item.fecha_inicio)}</td><td>${item.calificacion_final == null ? "—" : `<button class="button button-quiet" data-result="${item.id}">Revisar</button>`}</td></tr>`)
+      results.map((item) => `<tr><td>${escapeHtml(item.cuestionario_nombre)}</td><td>${escapeHtml(item.usuario_nombre)}</td><td>${item.numero_intento}</td><td>${escapeHtml(item.puntaje_obtenido ?? "En curso")}</td><td>${escapeHtml(item.calificacion_final ?? "—")}</td><td>${item.aprobado === null || item.aprobado === undefined ? "Pendiente" : item.aprobado ? "Aprobado" : "Reprobado"}</td><td>${item.duracion_segundos == null ? "—" : `${Math.floor(item.duracion_segundos / 60)} min ${item.duracion_segundos % 60} s`}</td><td>${escapeHtml(item.estado)}</td><td>${formatDateTime(item.fecha_inicio)}</td><td>${item.calificacion_final == null ? "—" : `<div class="table-actions"><button class="action-icon-btn is-teal" type="button" data-result="${item.id}" title="Revisar detalle">${iconLabel("eye", "Revisar")}</button></div>`}</td></tr>`)
     )}`;
     pageContent.querySelector("#results-filter")?.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -1191,7 +1239,7 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
     buildNavigation();
     showMessage("");
     try {
-      if (page === "home") renderHome();
+      if (page === "home") await renderHome();
       else if (page === "users") await loadUsers();
       else if (page === "roles") await loadRoles();
       else if (page === "questions") await loadQuestions();
@@ -1210,7 +1258,13 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
   async function enterDashboard() {
     profile = await getCurrentUser(true);
     if (!profile) return;
-    accountName.textContent = `${profile.nombre} · ${profile.rol}`;
+    const nombre = (profile.nombre || "").trim();
+    const correo = (profile.correo || "").trim();
+    accountName.innerHTML = `
+      <div class="topbar-profile-info">
+        <span class="topbar-profile-name">${escapeHtml(nombre)}${VERIFIED_BADGE_ICON}</span>
+        <span class="topbar-profile-email">${escapeHtml(correo)}</span>
+      </div>`;
     loginView.classList.add("hidden");
     dashboardView.classList.remove("hidden");
     logoutButton.classList.remove("hidden");
@@ -1221,23 +1275,24 @@ import { formatDateParts, formatDateTime } from "./dateUtils.js";
   loginForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     loginMessage.textContent = "";
-    const credentials = Object.fromEntries(new FormData(loginForm));
-    if (!credentials.codigo.trim() && !credentials.correo.trim()) {
-      loginMessage.textContent = "Ingresa tu código o correo electrónico.";
-      loginMessage.className = "message error";
-      loginForm.elements.codigo.classList.add("is-invalid");
-      loginForm.elements.correo.classList.add("is-invalid");
+    loginMessage.className = "login-message";
+    const correo = (loginForm.elements.correo?.value || "").trim();
+    const password = loginForm.elements.password?.value || "";
+    if (!correo) {
+      loginMessage.textContent = "Ingresa tu correo electrónico.";
+      loginMessage.className = "login-message error";
+      loginForm.elements.correo?.classList.add("is-invalid");
       return;
     }
     const submit = loginForm.querySelector("[type=submit]");
     submit.disabled = true;
     submit.classList.add("is-loading");
     try {
-      await authenticate(credentials);
+      await authenticate({ correo, password });
       await enterDashboard();
     } catch (error) {
       loginMessage.textContent = error.message;
-      loginMessage.className = "message error";
+      loginMessage.className = "login-message error";
       showToast(error.message, "error");
     } finally {
       submit.disabled = false;

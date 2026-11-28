@@ -3,28 +3,31 @@
 
 {% block content %}
   <main id="app" class="layout">
-    <section id="login-view" class="login-card">
-      <h1>Ingresa al simulador</h1>
-      <p class="muted">Usa el código o el correo y la contraseña registrados por el administrador.</p>
-      <form id="login-form" class="form-stack">
-        <label>Código de usuario (o usa el correo alternativo)
-          <input name="codigo" autocomplete="username">
-        </label>
-        <label>Correo electrónico (alternativo)
-          <input name="correo" type="email" autocomplete="email">
-        </label>
-        <label>Contraseña
-          <input name="password" type="password" autocomplete="current-password" required>
-        </label>
-        <button class="button button-primary" type="submit">Iniciar sesión</button>
-      </form>
-      <p id="login-message" class="message" role="status"></p>
+    <section id="login-view" class="login-stage">
+      <div class="login-card">
+        <div class="login-brand">
+          <img class="login-logo" src="{% static 'icons/logo-tyt.svg' %}?v=5" width="84" height="88" alt="Logo Simulador TyT">
+        </div>
+        <form id="login-form" class="login-form">
+          <label>Correo electrónico
+            <input name="correo" type="email" autocomplete="email" placeholder="correo@institucion.edu.co" required>
+          </label>
+          <label>Contraseña
+            <input name="password" type="password" autocomplete="current-password" placeholder="Ingresa tu contraseña" required>
+          </label>
+          <button class="cs-btn-primary login-submit" type="submit">Iniciar sesión</button>
+        </form>
+        <p id="login-message" class="login-message" role="status"></p>
+      </div>
     </section>
 
     <section id="dashboard-view" class="dashboard hidden">
       <aside class="sidebar">
-        <p class="eyebrow">Panel</p>
+        <p class="sidebar-title">Panel</p>
         <nav id="navigation" aria-label="Navegación principal"></nav>
+        <div class="sidebar-footer">
+          <button id="logout-button" class="cs-btn-primary sidebar-logout hidden" type="button">Cerrar sesión</button>
+        </div>
       </aside>
       <section class="workspace">
         <div id="notice" class="message" role="status"></div>
