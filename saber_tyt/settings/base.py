@@ -1,6 +1,8 @@
 """Configuración común del proyecto."""
 
 import os
+import ssl
+import tempfile
 from datetime import timedelta
 from pathlib import Path
 
@@ -39,6 +41,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",
+    "drf_spectacular",
     "apps.accounts.apps.AccountsConfig",
     "apps.questions.apps.QuestionsConfig",
     "apps.quizzes.apps.QuizzesConfig",
@@ -79,6 +82,43 @@ WSGI_APPLICATION = "saber_tyt.wsgi.application"
 ASGI_APPLICATION = "saber_tyt.asgi.application"
 AUTH_USER_MODEL = "accounts.Usuario"
 
+def _build_db_options():
+    options = {"charset": "utf8mb4"}
+    use_ssl = os.getenv("DB_SSL", "False").lower() in {"true", "1", "yes"}
+    if not use_ssl:
+        return options
+
+    ca_path = os.getenv("DB_SSL_CA", "").strip()
+    ca_pem = os.getenv("DB_SSL_CA_PEM", "").strip()
+    if not ca_path and ca_pem:
+        pem_content = ca_pem.replace("\\n", "\n")
+        ca_file = Path(tempfile.gettempdir()) / "simulador_tyt_db_ca.pem"
+        ca_file.write_text(pem_content, encoding="utf-8")
+        ca_path = str(ca_file)
+
+    if ca_path:
+        options["ssl"] = {"ca": ca_path}
+        return options
+
+    verify_ssl = os.getenv("DB_SSL_VERIFY", "False").lower() in {"true", "1", "yes"}
+    try:
+        import MySQLdb
+
+        is_pymysql = getattr(MySQLdb, "__name__", "") == "pymysql"
+    except ImportError:
+        is_pymysql = True
+
+    if is_pymysql:
+        ctx = ssl.create_default_context()
+        if not verify_ssl:
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+        options["ssl"] = ctx
+    else:
+        options["ssl_mode"] = "REQUIRED"
+    return options
+
+
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.mysql",
@@ -87,7 +127,9 @@ DATABASES = {
         "PASSWORD": required_env("DB_PASSWORD"),
         "HOST": os.getenv("DB_HOST", "127.0.0.1"),
         "PORT": os.getenv("DB_PORT", "3306"),
-        "OPTIONS": {"charset": "utf8mb4"},
+        "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "0")),
+        "CONN_HEALTH_CHECKS": True,
+        "OPTIONS": _build_db_options(),
     }
 }
 
@@ -118,9 +160,27 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DATETIME_FORMAT": "iso-8601",
     "DATE_FORMAT": "iso-8601",
     "TIME_FORMAT": "iso-8601",
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Simulador Saber TyT — API REST",
+    "DESCRIPTION": (
+        "Servicios REST documentados con OpenAPI 3 / Swagger del Simulador de las Pruebas Saber TyT. "
+        "Para probar endpoints protegidos con Try it out, inicia sesión en POST /api/auth/login/, "
+        "copia el campo access y haz clic en Authorize (Bearer JWT)."
+    ),
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    "SWAGGER_UI_SETTINGS": {
+        "persistAuthorization": True,
+        "displayRequestDuration": True,
+        "filter": True,
+    },
 }
 
 SIMPLE_JWT = {

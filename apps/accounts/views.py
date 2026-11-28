@@ -2,6 +2,7 @@
 
 from django.contrib.auth import get_user_model, login as login_django
 from django.contrib.auth import logout as logout_django
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.generics import RetrieveUpdateAPIView
@@ -21,6 +22,19 @@ from .serializers import (
 from .permissions import TienePermisoConfigurado
 
 
+@extend_schema(
+    tags=["Autenticación"],
+    summary="Iniciar sesión y obtener tokens JWT",
+    description=(
+        "Autentica al usuario con correo electrónico o código institucional y contraseña. "
+        "Devuelve los tokens `access` y `refresh`, además del perfil y permisos activos."
+    ),
+    auth=[],
+    responses={
+        200: OpenApiResponse(description="Autenticación exitosa con tokens JWT y perfil."),
+        401: OpenApiResponse(description="Credenciales inválidas o cuenta inactiva."),
+    },
+)
 class TokenAccesoView(TokenObtainPairView):
     serializer_class = TokenAccesoSerializer
 

@@ -6,6 +6,13 @@ from .models import Intento
 from .services import obtener_resultado_final, preguntas_presentacion
 
 
+class RegistrarIntentoSerializer(serializers.Serializer):
+    cuestionario_id = serializers.IntegerField(
+        min_value=1,
+        help_text="Identificador del simulacro/cuestionario disponible a iniciar.",
+    )
+
+
 class IntentoResumenSerializer(serializers.ModelSerializer):
     cuestionario_nombre = serializers.ReadOnlyField(source="cuestionario.nombre")
     usuario_nombre = serializers.ReadOnlyField(source="usuario.nombre")

@@ -1,5 +1,7 @@
 """API de administración del banco de preguntas."""
 
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError
 from rest_framework.filters import SearchFilter
@@ -65,6 +67,50 @@ class DetalleCategoriaView(generics.RetrieveUpdateDestroyAPIView):
         instance.save(update_fields=["estado"])
 
 
+@extend_schema_view(
+    get=extend_schema(
+        tags=["Banco de preguntas"],
+        summary="Consultar preguntas autorizadas",
+        description=(
+            "Lista las preguntas del banco respetando el rol y alcance del usuario (`PREGUNTAS.VER`). "
+            "Permite filtrar por búsqueda de texto, categoría/eje temático, tipo y estado."
+        ),
+        parameters=[
+            OpenApiParameter("search", OpenApiTypes.STR, description="Texto a buscar en enunciado o texto base."),
+            OpenApiParameter("categoria", OpenApiTypes.INT, description="ID numérico de la categoría o eje temático."),
+            OpenApiParameter(
+                "tipo",
+                OpenApiTypes.STR,
+                enum=["MULTIPLE", "VERDADERO_FALSO"],
+                description="Tipo de pregunta.",
+            ),
+            OpenApiParameter(
+                "estado",
+                OpenApiTypes.STR,
+                enum=["Activo", "Inactivo"],
+                description="Estado de la pregunta.",
+            ),
+            OpenApiParameter("page", OpenApiTypes.INT, description="Número de página."),
+        ],
+        responses={
+            200: PreguntaSerializer(many=True),
+            400: OpenApiResponse(description="Parámetro de filtro inválido."),
+            401: OpenApiResponse(description="No autenticado."),
+            403: OpenApiResponse(description="Sin permiso para consultar preguntas."),
+        },
+    ),
+    post=extend_schema(
+        tags=["Banco de preguntas"],
+        summary="Crear una pregunta",
+        description="Registra una nueva pregunta con sus opciones de respuesta. Requiere permiso `PREGUNTAS.CREAR`.",
+        responses={
+            201: PreguntaSerializer,
+            400: OpenApiResponse(description="Datos de pregunta u opciones inválidos."),
+            401: OpenApiResponse(description="No autenticado."),
+            403: OpenApiResponse(description="Sin permiso para crear preguntas."),
+        },
+    ),
+)
 class ListaPreguntasView(generics.ListCreateAPIView):
     serializer_class = PreguntaSerializer
     permission_classes = [IsAuthenticated, HasModulePermission]
@@ -113,6 +159,54 @@ class ListaPreguntasView(generics.ListCreateAPIView):
         )
 
 
+@extend_schema_view(
+    get=extend_schema(
+        tags=["Banco de preguntas"],
+        summary="Consultar detalle de una pregunta",
+        responses={
+            200: PreguntaSerializer,
+            401: OpenApiResponse(description="No autenticado."),
+            403: OpenApiResponse(description="Sin permiso para ver la pregunta."),
+            404: OpenApiResponse(description="Pregunta no encontrada o fuera de alcance."),
+        },
+    ),
+    patch=extend_schema(
+        tags=["Banco de preguntas"],
+        summary="Actualizar una pregunta autorizada",
+        description=(
+            "Actualiza parcialmente una pregunta (enunciado, puntaje, retroalimentación, estado u opciones). "
+            "Requiere permiso `PREGUNTAS.EDITAR`."
+        ),
+        responses={
+            200: PreguntaSerializer,
+            400: OpenApiResponse(description="Datos inválidos."),
+            401: OpenApiResponse(description="No autenticado."),
+            403: OpenApiResponse(description="Sin permiso para editar preguntas."),
+            404: OpenApiResponse(description="Pregunta no encontrada o fuera de alcance."),
+        },
+    ),
+    put=extend_schema(
+        tags=["Banco de preguntas"],
+        summary="Reemplazar una pregunta autorizada",
+        responses={
+            200: PreguntaSerializer,
+            400: OpenApiResponse(description="Datos inválidos."),
+            401: OpenApiResponse(description="No autenticado."),
+            403: OpenApiResponse(description="Sin permiso para editar preguntas."),
+            404: OpenApiResponse(description="Pregunta no encontrada."),
+        },
+    ),
+    delete=extend_schema(
+        tags=["Banco de preguntas"],
+        summary="Desactivar una pregunta",
+        responses={
+            204: OpenApiResponse(description="Pregunta desactivada."),
+            401: OpenApiResponse(description="No autenticado."),
+            403: OpenApiResponse(description="Sin permiso para desactivar preguntas."),
+            404: OpenApiResponse(description="Pregunta no encontrada."),
+        },
+    ),
+)
 class DetallePreguntaView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = PreguntaSerializer
     permission_classes = [IsAuthenticated, HasModulePermission]

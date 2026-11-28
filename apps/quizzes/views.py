@@ -3,6 +3,7 @@
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -80,6 +81,19 @@ class DetalleCuestionarioView(generics.RetrieveUpdateDestroyAPIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+@extend_schema(
+    tags=["Simulacros"],
+    summary="Listar simulacros disponibles",
+    description=(
+        "Devuelve los cuestionarios/simulacros publicados y vigentes en la ventana de fechas actual, "
+        "incluyendo intentos restantes del usuario autenticado. Requiere permiso `CUESTIONARIOS.VER_DISPONIBLES`."
+    ),
+    responses={
+        200: CuestionarioDisponibleSerializer(many=True),
+        401: OpenApiResponse(description="No autenticado (falta token Bearer JWT)."),
+        403: OpenApiResponse(description="El rol no tiene permiso para consultar simulacros disponibles."),
+    },
+)
 class CuestionariosDisponiblesView(generics.ListAPIView):
     serializer_class = CuestionarioDisponibleSerializer
     permission_classes = [IsAuthenticated, HasModulePermission]

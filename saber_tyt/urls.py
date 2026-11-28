@@ -2,8 +2,11 @@
 
 from django.contrib import admin
 from django.urls import include, path
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from apps.core.views import AccesoDenegadoView, InicioView
+from apps.quizzes.views import CuestionariosDisponiblesView
+from apps.reports.views import ReportesApiView
 from apps.accounts.views_admin import (
     DetalleCursoAcademicoView,
     DetalleGrupoAcademicoView,
@@ -27,7 +30,11 @@ urlpatterns = [
         name="acceso-denegado",
     ),
     path("admin/", admin.site.urls),
+    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+    path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
     path("api/auth/", include("apps.accounts.urls")),
+    path("api/simulacros/", CuestionariosDisponiblesView.as_view(), name="simulacros-disponibles"),
+    path("api/reportes/", ReportesApiView.as_view(), name="api-reportes"),
     path("api/usuarios/", ListaUsuariosView.as_view(), name="usuarios"),
     path(
         "api/cursos-academicos/",

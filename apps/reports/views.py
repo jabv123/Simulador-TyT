@@ -6,6 +6,8 @@ from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 from django.views import View
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
@@ -159,6 +161,48 @@ class ReportesTemplateView(View):
         return render(request, "reports/reportes.html", contexto)
 
 
+@extend_schema(
+    tags=["Reportes"],
+    summary="Consultar reportes filtrados por año, curso y eje temático",
+    description=(
+        "Retorna indicadores KPI, resumen agregado y resultados paginados filtrables por año, período, "
+        "simulacro (`curso`), curso académico, grupo, eje temático (`eje`) y estudiante. "
+        "Requiere permiso `REPORTES.VER`."
+    ),
+    parameters=[
+        OpenApiParameter("anio", OpenApiTypes.INT, description="Año de evaluación (ej. 2026)."),
+        OpenApiParameter("periodo", OpenApiTypes.INT, enum=[1, 2], description="Período académico (1 o 2)."),
+        OpenApiParameter("curso", OpenApiTypes.INT, description="ID del simulacro/cuestionario."),
+        OpenApiParameter("curso_academico", OpenApiTypes.INT, description="ID del curso académico."),
+        OpenApiParameter("grupo", OpenApiTypes.INT, description="ID del grupo académico."),
+        OpenApiParameter("eje", OpenApiTypes.INT, description="ID del eje temático (categoría)."),
+        OpenApiParameter("estudiante", OpenApiTypes.INT, description="ID del estudiante."),
+        OpenApiParameter(
+            "tipo",
+            OpenApiTypes.STR,
+            enum=["general", "curso", "curso_grupo", "estudiante", "eje", "periodo", "dificultad"],
+            description="Vista de resumen agregado.",
+        ),
+        OpenApiParameter("query", OpenApiTypes.STR, description="Búsqueda libre por estudiante o simulacro."),
+        OpenApiParameter(
+            "orden",
+            OpenApiTypes.STR,
+            enum=["fecha", "usuario", "curso", "grupo", "simulacro", "nota", "estado"],
+            description="Campo de ordenamiento.",
+        ),
+        OpenApiParameter("direccion", OpenApiTypes.STR, enum=["asc", "desc"], description="Dirección de orden."),
+        OpenApiParameter("page", OpenApiTypes.INT, description="Número de página."),
+    ],
+    responses={
+        200: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Indicadores KPI, resumen agregado, filtros aplicados, paginación y resultados.",
+        ),
+        400: OpenApiResponse(description="Parámetro de filtro o tipo de reporte inválido."),
+        401: OpenApiResponse(description="No autenticado."),
+        403: OpenApiResponse(description="Sin permiso `REPORTES.VER`."),
+    },
+)
 class ReportesApiView(APIView):
     permission_classes = [IsAuthenticated, HasModulePermission]
     required_permissions = {"get": ("reportes", "ver")}

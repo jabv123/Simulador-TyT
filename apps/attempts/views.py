@@ -1,6 +1,8 @@
 """API para iniciar, responder, enviar y consultar intentos."""
 
 from django.shortcuts import get_object_or_404
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import generics, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -21,6 +23,7 @@ from .serializers import (
     IntentoFinalizadoSerializer,
     IntentoPresentacionSerializer,
     IntentoResumenSerializer,
+    RegistrarIntentoSerializer,
     RespuestaEntradaSerializer,
 )
 from .services import (
@@ -32,6 +35,53 @@ from .services import (
 )
 
 
+@extend_schema(
+    tags=["Intentos"],
+    summary="Registrar un intento de simulacro",
+    description=(
+        "Inicia y persiste un nuevo intento sobre un cuestionario disponible para el usuario autenticado, "
+        "validando vigencia, intentos permitidos y devolviendo el temporizador y las preguntas sin respuestas correctas. "
+        "Requiere permiso `INTENTOS.INICIAR`."
+    ),
+    request=RegistrarIntentoSerializer,
+    responses={
+        201: IntentoPresentacionSerializer,
+        400: OpenApiResponse(description="Cuestionario no disponible o sin intentos restantes."),
+        401: OpenApiResponse(description="No autenticado."),
+        403: OpenApiResponse(description="Sin permiso para iniciar intentos."),
+        404: OpenApiResponse(description="Cuestionario no encontrado."),
+    },
+)
+class RegistrarIntentoView(APIView):
+    permission_classes = [IsAuthenticated, HasModulePermission]
+    required_permissions = {"post": ("intentos", "iniciar")}
+    permiso_requerido = "INTENTOS.INICIAR"
+
+    def post(self, request):
+        entrada = RegistrarIntentoSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        cuestionario = get_object_or_404(
+            Cuestionario, pk=entrada.validated_data["cuestionario_id"]
+        )
+        intento = iniciar_intento(cuestionario=cuestionario, usuario=request.user)
+        return Response(
+            IntentoPresentacionSerializer(intento).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+@extend_schema(
+    tags=["Intentos"],
+    summary="Iniciar intento desde ID de cuestionario en ruta",
+    request=None,
+    responses={
+        201: IntentoPresentacionSerializer,
+        400: OpenApiResponse(description="Cuestionario no disponible o límite de intentos alcanzado."),
+        401: OpenApiResponse(description="No autenticado."),
+        403: OpenApiResponse(description="Sin permiso para iniciar intentos."),
+        404: OpenApiResponse(description="Cuestionario no encontrado."),
+    },
+)
 class IniciarIntentoView(APIView):
     permission_classes = [IsAuthenticated, HasModulePermission]
     required_permissions = {"post": ("intentos", "iniciar")}
@@ -144,6 +194,24 @@ class MisResultadosView(generics.ListAPIView):
         return queryset
 
 
+@extend_schema(
+    tags=["Resultados"],
+    summary="Consultar resultados permitidos",
+    description=(
+        "Devuelve el listado de intentos y calificaciones respetando el rol y alcance del usuario "
+        "(`RESULTADOS.VER` o `RESULTADOS.VER_PROPIA_NOTA`). Permite filtrar por cuestionario y estudiante."
+    ),
+    parameters=[
+        OpenApiParameter("cuestionario", OpenApiTypes.INT, description="ID numérico del cuestionario."),
+        OpenApiParameter("usuario", OpenApiTypes.INT, description="ID numérico del estudiante."),
+    ],
+    responses={
+        200: IntentoResumenSerializer(many=True),
+        400: OpenApiResponse(description="Filtro numérico inválido."),
+        401: OpenApiResponse(description="No autenticado."),
+        403: OpenApiResponse(description="Sin permiso para consultar resultados."),
+    },
+)
 class ListaResultadosView(generics.ListAPIView):
     serializer_class = IntentoResumenSerializer
     permission_classes = [IsAuthenticated, PuedeVerResultados]

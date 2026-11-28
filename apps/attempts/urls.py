@@ -10,11 +10,13 @@ from .views import (
     IniciarIntentoView,
     ListaResultadosView,
     MisResultadosView,
+    RegistrarIntentoView,
 )
 
 app_name = "attempts"
 
 urlpatterns = [
+    path("intentos/", RegistrarIntentoView.as_view(), name="registrar-intento"),
     path(
         "cuestionarios/<int:cuestionario_id>/intentos/iniciar/",
         IniciarIntentoView.as_view(),
